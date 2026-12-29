@@ -211,12 +211,83 @@ def inspect_files(files, brief, pixel_contrast=False):
     return output
 
 
+UI_ZONES = {
+    "instagram-reel": [
+        ("top_ui", [0, 0, 1080, 220]),
+        ("right_actions", [940, 960, 140, 620]),
+        ("bottom_caption", [0, 1520, 1080, 400]),
+    ],
+    "instagram-story": [
+        ("top_profile", [0, 0, 1080, 230]),
+        ("bottom_reply", [0, 1600, 1080, 320]),
+    ],
+    "youtube-thumbnail": [
+        ("duration_badge", [1090, 625, 170, 75]),
+    ],
+    "pinterest-pin": [
+        ("bottom_link_bar", [0, 1380, 1000, 120]),
+    ],
+}
+
+
+def draw_overlay(image_path, brief, layout_res, out_path, preset_name=None):
+    from PIL import Image, ImageDraw, ImageOps
+    with Image.open(image_path) as raw:
+        base = ImageOps.exif_transpose(raw).convert("RGBA")
+    w, h = base.size
+    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+
+    # 1. Draw safe-zone margins
+    safe = brief.get("safe") if brief else None
+    if safe and len(safe) == 4:
+        left, top, right, bottom = map(int, safe)
+        # Shade outer unsafe margin lightly
+        tint = (230, 140, 40, 48)
+        draw.rectangle([0, 0, w, top], fill=tint)
+        draw.rectangle([0, h - bottom, w, h], fill=tint)
+        draw.rectangle([0, top, left, h - bottom], fill=tint)
+        draw.rectangle([w - right, top, w, h - bottom], fill=tint)
+        draw.rectangle([left, top, w - right, h - bottom], outline=(24, 150, 90, 230), width=3)
+
+    # 2. Draw provisional platform UI overlay zones if preset matches
+    for zname, (zx, zy, zw, zh) in UI_ZONES.get(preset_name or "", []):
+        draw.rectangle([zx, zy, zx + zw, zy + zh], fill=(210, 45, 45, 58), outline=(210, 45, 45, 210), width=2)
+        draw.text((zx + 10, zy + 10), f"UI: {zname}", fill=(255, 255, 255, 240))
+
+    # 3. Draw declared content blocks (green = clean, red = flagged)
+    flagged_ids = set()
+    if layout_res:
+        for fl in layout_res.get("flags", []):
+            for item in fl[:-1]:
+                flagged_ids.add(item)
+    for block in (brief or {}).get("blocks", []):
+        if block.get("decorative", False):
+            continue
+        bid = block["id"]
+        x, y, bw, bh = map(int, block["box"])
+        is_bad = bid in flagged_ids
+        edge = (220, 38, 38, 240) if is_bad else (22, 163, 74, 220)
+        fill = (220, 38, 38, 36) if is_bad else (22, 163, 74, 24)
+        draw.rectangle([x, y, x + bw, y + bh], fill=fill, outline=edge, width=3)
+        tag = f"{bid}{' [FLAG]' if is_bad else ' [OK]'}"
+        tw = max(72, len(tag) * 7 + 12)
+        draw.rectangle([x, max(0, y - 22), x + tw, max(20, y)], fill=edge)
+        draw.text((x + 6, max(2, y - 19)), tag, fill=(255, 255, 255, 255))
+
+    combined = Image.alpha_composite(base, overlay).convert("RGB")
+    os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+    combined.save(out_path, format="PNG")
+    return os.path.abspath(out_path)
+
+
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--brief',help='Layout brief JSON path')
     parser.add_argument('--preset',help='Platform preset name from assets/presets.json')
     parser.add_argument('--list-presets',action='store_true',help='Print available platform presets and exit')
     parser.add_argument('--pixel-contrast',action='store_true',help='Screen actual image region luminance against block fg colors (requires --brief)')
+    parser.add_argument('--overlay-out',help='Write visual safe-zone + block QA overlay PNG for the first image file')
     parser.add_argument('files',nargs='*')
     args=parser.parse_args()
     try:
@@ -227,6 +298,8 @@ if __name__=='__main__':
             parser.error('Supply a brief, preset, or selected files')
         if args.pixel_contrast and (not args.brief or not args.files):
             parser.error('--pixel-contrast requires both --brief and at least one image file')
+        if args.overlay_out and not args.files:
+            parser.error('--overlay-out requires at least one image file')
         preset_obj=None
         if args.preset:
             presets=load_presets()
@@ -244,6 +317,8 @@ if __name__=='__main__':
             result['preset']={'name':args.preset,**preset_obj,'provisional':True}
         if args.files:
             result['files']=inspect_files(args.files,data,args.pixel_contrast)
+        if args.overlay_out:
+            result['overlay_written']=draw_overlay(args.files[0],data,result.get('layout'),args.overlay_out,args.preset)
         print(json.dumps(result,indent=2,ensure_ascii=False))
     except (OSError,ValueError,TypeError,KeyError,ImportError,AttributeError,OverflowError) as exc:
         sys.exit('Review input or dependency: '+str(exc))

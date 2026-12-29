@@ -1,0 +1,20 @@
+{
+  "_synthetic": true,
+  "pages": [
+    {
+      "url": "https://example.com/",
+      "intent": "brand hub",
+      "html": "<html lang='en'><head><title>Example Studio</title><meta name='author' content='Example Studio'><script type='application/ld+json'>{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"name\":\"Example Studio\"}</script></head><body><h1>Home Quotation Guides</h1><p>Independent checklists and itemized bill-of-quantities comparisons for homeowners.</p><a href='/estimate'>Itemized Estimate Guide</a></body></html>"
+    },
+    {
+      "url": "https://example.com/estimate",
+      "intent": "home estimate",
+      "html": "<html lang='en'><head><title>How to Compare Home Construction Estimates</title><meta name='author' content='Example Studio'><script type='application/ld+json'>{\"@context\":\"https://schema.org\",\"@type\":\"FAQPage\",\"dateModified\":\"2026-06-25\",\"author\":{\"@type\":\"Organization\",\"name\":\"Example Studio\"}}</script></head><body><h1>How to Compare Home Construction Estimates</h1><h2>What is usually excluded from a low quote?</h2><p>Most low headline quotes omit plumbing fixtures, extra electrical points, and site cleanup, which can materially shift final cost.</p><table><tr><th>Item</th><th>Low Quote</th><th>Full BOQ</th></tr></table><ul><li>Material grades</li><li>Payment stages</li></ul><a href='/hi/estimate'>Hindi Version</a></body></html>"
+    },
+    {
+      "url": "https://example.com/orphan-page",
+      "intent": "home estimate",
+      "html": "<html lang='en'><head><title>Budget Tips</title></head><body><h1>Budget Tips</h1><p>Short note.</p></body></html>"
+    }
+  ]
+}

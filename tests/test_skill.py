@@ -14,17 +14,24 @@ SCRIPTS = os.path.join(ROOT, "scripts")
 ASSETS = os.path.join(ROOT, "assets")
 sys.path.insert(0, SCRIPTS)
 
+import budget
 import campaign
 import check
 import content_qa
 import experiment
 import growth
 import ingest
+import learner
+import ledger
 import locales as loc_mod
 import pinterest_csv
+import pinterest_intel
 import recycle
 import render
+import report
 import resize
+import seo_audit
+import um
 import validate_skill
 import xml.etree.ElementTree as ET
 
@@ -525,6 +532,209 @@ class TestRecycle(unittest.TestCase):
         plan_p = recycle.build_recycle_plan(g_out)
         self.assertEqual(plan_p["winners"], [])
         self.assertTrue(any(r["type"] == "data_hygiene" for r in plan_p["remediation"]))
+
+
+class TestProSuiteV2(unittest.TestCase):
+    def test_deck_contact_sheet_and_linkedin_pdf(self):
+        with open(os.path.join(ASSETS, "deck.example.json"), encoding="utf-8") as f:
+            deck = json.load(f)
+        with open(os.path.join(ASSETS, "brand.example.json"), encoding="utf-8") as f:
+            brand = json.load(f)
+        with tempfile.TemporaryDirectory() as td:
+            res = render.render_deck(deck, td, brand_doc=brand, fmt="both", engine="pillow", make_sheet=True, make_pdf=True)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["slide_count"], 4)
+            self.assertTrue(os.path.isfile(res["outputs"]["contact_sheet"]))
+            self.assertTrue(os.path.isfile(res["outputs"]["pdf"]))
+            with open(res["outputs"]["pdf"], "rb") as pf:
+                self.assertTrue(pf.read(5).startswith(b"%PDF-"))
+
+    def test_visual_safe_zone_overlay_generation(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as td:
+            img_p = os.path.join(td, "reel.png")
+            out_p = os.path.join(td, "reel_overlay.png")
+            Image.new("RGB", (1080, 1920), (250, 244, 231)).save(img_p)
+            brief_p = os.path.join(td, "brief.json")
+            with open(brief_p, "w", encoding="utf-8") as f:
+                json.dump({
+                    "width": 1080, "height": 1920, "safe": [72, 250, 140, 420],
+                    "blocks": [
+                        {"id": "ok_box", "box": [100, 300, 700, 180], "fg": "#132B2B", "bg": "#FAF4E7"},
+                        {"id": "bad_box", "box": [100, 1600, 700, 180], "fg": "#132B2B", "bg": "#FAF4E7"},
+                    ],
+                }, f)
+            r = run_script("check.py", ["--brief", brief_p, "--preset", "instagram-reel", "--overlay-out", out_p, img_p])
+            self.assertEqual(r.returncode, 0, r.stderr)
+            d = json.loads(r.stdout)
+            self.assertTrue(os.path.isfile(d["overlay_written"]))
+            with Image.open(out_p) as im:
+                self.assertEqual(im.size, (1080, 1920))
+
+    def test_seo_geo_sitemap_hreflang_orphans_and_cannibalization(self):
+        sm = seo_audit.audit_sitemap(os.path.join(ASSETS, "sitemap.example.xml"), as_of="2026-06-30", stale_days=180)
+        self.assertEqual(sm["unique_urls"], 4)
+        self.assertEqual(len(sm["stale_urls"]), 1)
+        self.assertEqual(sm["hreflang_issues"], [])
+
+        with open(os.path.join(ASSETS, "geo_pages.example.json"), encoding="utf-8") as f:
+            pages = json.load(f)["pages"]
+        gs = seo_audit.audit_pages(pages, sm["urls"])
+        self.assertEqual(gs["page_count"], 3)
+        self.assertIn("https://example.com/orphan-page", gs["orphan_pages"])
+        self.assertTrue(any(c["type"] == "intent" and c["value"] == "home estimate" for c in gs["cannibalization_clusters"]))
+        est = next(p for p in gs["pages"] if p["url"] == "https://example.com/estimate")
+        self.assertIn("FAQPage", est["schema_types"])
+        self.assertGreaterEqual(est["geo_signals"]["tables"], 1)
+
+        # Non-reciprocal hreflang detection
+        with tempfile.TemporaryDirectory() as td:
+            bad_sm = os.path.join(td, "bad.xml")
+            with open(bad_sm, "w", encoding="utf-8") as f:
+                f.write("""<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+                <url><loc>https://example.com/en</loc><xhtml:link rel="alternate" hreflang="en" href="https://example.com/en"/><xhtml:link rel="alternate" hreflang="hi" href="https://example.com/hi"/></url>
+                <url><loc>https://example.com/hi</loc><xhtml:link rel="alternate" hreflang="hi" href="https://example.com/hi"/></url>
+                </urlset>""")
+            res_bad = seo_audit.audit_sitemap(bad_sm, as_of="2026-06-30")
+            self.assertTrue(any(i["issue"] == "non_reciprocal_hreflang" for i in res_bad["hreflang_issues"]))
+
+    def test_ledger_isolation_dedup_history_and_alerts(self):
+        with tempfile.TemporaryDirectory() as td:
+            lp = os.path.join(td, "acme.jsonl")
+            run1 = {"brand": "acme", "as_of": "2026-04-30", "assets": [{"id": "home", "blockers": ["check_noindex"]}],
+                    "sales": {"period": "2026-04", "currency": "INR", "partial": False, "totals": {"revenue": "30000", "spend": "2000", "roas": "15.00", "cost_per_qualified": "400.00", "wins": 3, "leads": 5}}}
+            run2 = {"brand": "acme", "as_of": "2026-05-31", "assets": [{"id": "home", "blockers": ["check_noindex"]}],
+                    "sales": {"period": "2026-05", "currency": "INR", "partial": False, "totals": {"revenue": "20000", "spend": "2000", "roas": "10.00", "cost_per_qualified": "500.00", "wins": 2, "leads": 4}}}
+            run3 = {"brand": "acme", "as_of": "2026-06-30", "assets": [{"id": "home", "blockers": ["check_noindex"]}],
+                    "sales": {"period": "2026-06", "currency": "INR", "partial": False, "totals": {"revenue": "10000", "spend": "2000", "roas": "5.00", "cost_per_qualified": "666.67", "wins": 1, "leads": 3}}}
+
+            r1 = ledger.record_entry(lp, "growth", run1)
+            self.assertTrue(r1["recorded"])
+            # Exact duplicate must skip
+            r1_dup = ledger.record_entry(lp, "growth", run1)
+            self.assertTrue(r1_dup["duplicate_skipped"])
+            # Cross-brand entry must raise
+            with self.assertRaises(ValueError):
+                ledger.record_entry(lp, "growth", dict(run2, brand="other_brand"))
+            # Synthetic entry rejected unless explicitly allowed
+            with self.assertRaises(ValueError):
+                ledger.record_entry(lp, "growth", dict(run2, _synthetic=True))
+
+            ledger.record_entry(lp, "growth", run2)
+            ledger.record_entry(lp, "growth", run3)
+            hist = ledger.build_history(lp)
+            self.assertEqual(hist["growth_runs"], 3)
+            self.assertIn("two_consecutive_revenue_declines", hist["regressions"])
+            self.assertIn("two_consecutive_cpql_increases", hist["regressions"])
+
+            with open(os.path.join(ASSETS, "brand.example.json"), encoding="utf-8") as f:
+                kit = json.load(f)
+            al = ledger.build_alerts(lp, kit, as_of="2026-12-25", warn_days=14)
+            codes = {a["code"] for a in al["alerts"]}
+            self.assertIn("lingering_asset_blockers", codes)
+            self.assertIn("claim_review_due_soon:claim-001", codes)
+
+    def test_ceo_budget_allocator_and_partial_block(self):
+        with open(os.path.join(ASSETS, "campaign.advanced.example.json"), encoding="utf-8") as f:
+            adv = json.load(f)
+        g_out = json.loads(json.dumps(growth.run(adv), default=str))
+        plan = budget.allocate_budget(g_out, "10000")
+        self.assertEqual(plan["channels"]["instagram"]["action"], "SCALE")
+        self.assertEqual(plan["channels"]["linkedin"]["action"], "SCALE")
+        self.assertEqual(plan["channels"]["pinterest"]["action"], "FIX")
+        self.assertEqual(plan["channels"]["unknown"]["action"], "HOLD_DATA")
+        total_check = Decimal(plan["scale_allocated"]) + Decimal(plan["experiment_reserve"]) + Decimal(plan["unallocated_hold"])
+        self.assertEqual(total_check, Decimal("10000.00"))
+
+        # Partial data blocks all scaling
+        g_out["sales"]["partial"] = True
+        plan_p = budget.allocate_budget(g_out, "10000")
+        self.assertTrue(plan_p["partial_data_blocked"])
+        self.assertEqual(plan_p["scale_allocated"], "0.00")
+
+    def test_executive_html_report_xss_safe_and_um_doctor(self):
+        with open(os.path.join(ASSETS, "campaign.advanced.example.json"), encoding="utf-8") as f:
+            adv = json.load(f)
+        g_out = json.loads(json.dumps(growth.run(adv), default=str))
+        g_out["brand"] = "<script>alert(1)</script>"
+        b_out = budget.allocate_budget(g_out, "10000")
+        rec_out = recycle.build_recycle_plan(g_out)
+        exp_out = experiment.evaluate_ab(3000, 120, 3000, 175)
+        html_str = report.build_html(g_out, b_out, rec_out, exp_out, locale="hi")
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html_str)
+        self.assertNotIn("<script>alert(1)</script>", html_str)
+        self.assertIn("<svg", html_str)
+
+        doc = um.run_doctor()
+        self.assertTrue(doc["ok"])
+        self.assertGreaterEqual(doc["locales_loaded"], 17)
+        self.assertGreaterEqual(doc["presets_loaded"], 10)
+
+    def test_pinterest_intel_keywords_niches_and_seasonal(self):
+        kw_res = pinterest_intel.expand_keywords(["home renovation quote"], locale="hinglish", live=False)
+        self.assertGreaterEqual(kw_res["keyword_count"], 5)
+        self.assertGreaterEqual(len(kw_res["boards"]), 2)
+        self.assertTrue(all(len(p["title_draft"]) <= 100 for p in kw_res["pin_ideas"]))
+
+        with open(os.path.join(ASSETS, "niches.example.json"), encoding="utf-8") as f:
+            ndoc = json.load(f)
+        n_res = pinterest_intel.score_niches(ndoc, as_of="2026-06-30", locale="hinglish")
+        self.assertEqual(n_res["niche_count"], 3)
+        # Sustained uptrend with low supply must rank above spike_reversed
+        self.assertEqual(n_res["niches"][0]["niche"], "home construction budget checklist")
+        self.assertEqual(n_res["niches"][0]["signal"], "sustained_uptrend")
+        self.assertEqual(n_res["niches"][-1]["signal"], "spike_reversed")
+        self.assertEqual(n_res["niches"][-1]["recommendation"], "HOLD_SPIKE_REVERSED")
+        # Unknown competition stays unknown (never fabricated)
+        balcony = next(x for x in n_res["niches"] if "balcony" in x["niche"])
+        self.assertEqual(balcony["competition"], "unknown")
+
+        seas = pinterest_intel.seasonal_radar(7, "IN")
+        self.assertEqual(seas["publish_month"], 7)
+        self.assertEqual(len(seas["publish_now_niches"]), 3)
+
+    def test_self_learning_memory_explore_exploit_and_isolation(self):
+        with open(os.path.join(ASSETS, "niches.example.json"), encoding="utf-8") as f:
+            ndoc = json.load(f)
+        n_res = pinterest_intel.score_niches(ndoc, as_of="2026-06-30", locale="hinglish")
+        with open(os.path.join(ASSETS, "outcomes.example.json"), encoding="utf-8") as f:
+            odoc = json.load(f)
+
+        with tempfile.TemporaryDirectory() as td:
+            mem = os.path.join(td, "brand_mem.jsonl")
+            # 1. Ingest ideas directly from pinterest_intel niches output
+            added = learner.add_ideas(mem, "acme", n_res)
+            self.assertGreaterEqual(added["added"], 6)
+            # Duplicate ingest skips everything
+            dup = learner.add_ideas(mem, "acme", n_res)
+            self.assertEqual(dup["added"], 0)
+            # Brand isolation must reject cross-brand writes
+            with self.assertRaises(ValueError):
+                learner.add_ideas(mem, "other_brand", n_res)
+            # Synthetic outcomes rejected unless allow_synthetic=True
+            with self.assertRaises(ValueError):
+                learner.record_outcomes(mem, "acme", odoc, allow_synthetic=False)
+
+            # 2. Learn from outcomes
+            lrn = learner.record_outcomes(mem, "acme", odoc, allow_synthetic=True)
+            self.assertEqual(lrn["outcomes_learned"], 4)
+            self.assertEqual(lrn["wins_recorded"], 3)
+            self.assertEqual(lrn["losses_recorded"], 1)
+
+            # 3. Verify learned summary ranks checklist > question
+            summ = learner.summarize_memory(mem)
+            self.assertGreater(summ["by_hook"]["checklist"]["posterior_win_rate"], summ["by_hook"]["question"]["posterior_win_rate"])
+            self.assertTrue(len(summ["learned_rules"]) >= 1)
+
+            # 4. Suggest next 70/30 batch & export pinterest_csv-compatible draft JSON
+            sug = learner.suggest_next_batch(mem, count=5, channel="pinterest", destination_url="https://example.com/estimate", start_date="2026-07-01")
+            self.assertEqual(len(sug["recommendations"]), 5)
+            modes = {r["selection_mode"] for r in sug["recommendations"]}
+            self.assertIn("exploit_proven_pattern", modes)
+            self.assertIn("explore_untested_or_ucb", modes)
+            # Generated Pinterest draft batch passes pinterest_csv.py with allow_draft_urls=True
+            p_check = pinterest_csv.build_pinterest_csv(sug["pinterest_draft_batch"], allow_draft_urls=True)
+            self.assertTrue(p_check["ok"], p_check["errors"])
 
 
 class TestValidateAndPackage(unittest.TestCase):

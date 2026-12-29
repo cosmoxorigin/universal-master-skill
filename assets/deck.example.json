@@ -1,0 +1,45 @@
+{
+  "_synthetic": true,
+  "title": "Home Quotation Scope Guide",
+  "preset": "instagram-carousel",
+  "locale": "hinglish",
+  "theme": "light",
+  "slides": [
+    {
+      "template": "carousel-slide",
+      "eyebrow": "Quote Checklist",
+      "headline": "Sasta quotation baad mein mehnga kyun padta hai?",
+      "body": "Low headline price aksar hidden exclusions se banti hai. Swipe karke 3 checks dekhein jo har homeowner ko sign karne se pehle karne chahiye.",
+      "cta": "Swipe ->"
+    },
+    {
+      "template": "checklist",
+      "eyebrow": "Step 1 of 3",
+      "headline": "Inclusions line by line likhwao",
+      "items": [
+        "Brand aur material grade exact mention ho",
+        "Plumbing aur electrical points ki ginti clear ho",
+        "Site cleanup aur debris removal included ya excluded ho"
+      ],
+      "cta": "Next ->"
+    },
+    {
+      "template": "comparison",
+      "eyebrow": "Step 2 of 3",
+      "headline": "Same total price, different scope",
+      "left_title": "Incomplete Quote",
+      "left_items": ["No material brands", "Cleanup excluded", "Extra charges later"],
+      "right_title": "Itemized BOQ",
+      "right_items": ["Grades & brands fixed", "Cleanup specified", "Stage-linked payments"],
+      "cta": "Next ->"
+    },
+    {
+      "template": "quote",
+      "theme": "dark",
+      "eyebrow": "Step 3 of 3",
+      "quote": "Do quotes tabhi compare ho sakte hain jab dono mein deliverables bilkul same hon.",
+      "attribution": "Scope Review Rule",
+      "cta": "Save Post"
+    }
+  ]
+}

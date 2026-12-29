@@ -501,24 +501,132 @@ def render(spec, out_prefix, brand_doc=None, preset_name=None, fmt="svg", engine
     }
 
 
+def _make_contact_sheet(png_paths, out_path, cols=2, pad=28, bg_color=(244, 242, 236)):
+    from PIL import Image
+    if not png_paths:
+        return None
+    imgs = []
+    for p in png_paths:
+        with Image.open(p) as im:
+            cp = im.convert("RGB")
+            cp.thumbnail((540, 680))
+            imgs.append(cp)
+    cell_w = max(im.width for im in imgs)
+    cell_h = max(im.height for im in imgs)
+    cols = max(1, min(cols, len(imgs)))
+    rows = (len(imgs) + cols - 1) // cols
+    sheet_w = pad + cols * (cell_w + pad)
+    sheet_h = pad + rows * (cell_h + pad)
+    sheet = Image.new("RGB", (sheet_w, sheet_h), bg_color)
+    for idx, im in enumerate(imgs):
+        r, c = divmod(idx, cols)
+        x = pad + c * (cell_w + pad) + (cell_w - im.width) // 2
+        y = pad + r * (cell_h + pad) + (cell_h - im.height) // 2
+        sheet.paste(im, (x, y))
+    sheet.save(out_path, format="PNG")
+    return out_path
+
+
+def _export_pdf(png_paths, pdf_path):
+    from PIL import Image
+    if not png_paths:
+        return None
+    pages = []
+    for p in png_paths:
+        with Image.open(p) as im:
+            pages.append(im.convert("RGB"))
+    pages[0].save(pdf_path, format="PDF", save_all=True, append_images=pages[1:], resolution=150.0)
+    return pdf_path
+
+
+def render_deck(deck_doc, out_dir, brand_doc=None, preset_override=None, locale_override=None,
+                fmt="both", engine="auto", make_sheet=True, make_pdf=False):
+    slides = deck_doc.get("slides", [])
+    if not isinstance(slides, list) or not slides:
+        raise ValueError("Deck must contain a non-empty slides array")
+    os.makedirs(os.path.abspath(out_dir), exist_ok=True)
+    default_preset = preset_override or deck_doc.get("preset", "instagram-carousel")
+    default_locale = locale_override or deck_doc.get("locale")
+    default_theme = deck_doc.get("theme", "light")
+    total = len(slides)
+    need_png = fmt in ("png", "both") or make_sheet or make_pdf
+    slide_fmt = "both" if need_png else "svg"
+
+    rendered_slides = []
+    png_paths = []
+    for i, raw_slide in enumerate(slides, 1):
+        if not isinstance(raw_slide, dict):
+            raise ValueError(f"Slide {i} must be an object")
+        spec = dict(raw_slide)
+        spec.setdefault("template", "carousel-slide")
+        spec.setdefault("theme", default_theme)
+        spec.setdefault("slide", f"{i}/{total}")
+        if default_locale and "locale" not in spec:
+            spec["locale"] = default_locale
+        p_name = preset_override or spec.get("preset", default_preset)
+        prefix = os.path.join(out_dir, f"slide_{i:02d}")
+        res = render(spec, prefix, brand_doc=brand_doc, preset_name=p_name,
+                     fmt=slide_fmt, engine=engine, locale=spec.get("locale"))
+        rendered_slides.append(res)
+        if "png" in res["outputs"]:
+            png_paths.append(res["outputs"]["png"])
+
+    deck_outputs = {}
+    if make_sheet and png_paths:
+        sheet_path = os.path.join(os.path.abspath(out_dir), "contact_sheet.png")
+        _make_contact_sheet(png_paths, sheet_path, cols=min(4, max(2, (total + 1) // 2)))
+        deck_outputs["contact_sheet"] = sheet_path
+    if make_pdf and png_paths:
+        pdf_path = os.path.join(os.path.abspath(out_dir), "carousel_deck.pdf")
+        _export_pdf(png_paths, pdf_path)
+        deck_outputs["pdf"] = pdf_path
+
+    return {
+        "ok": True,
+        "title": deck_doc.get("title", "Carousel Deck"),
+        "preset": default_preset,
+        "slide_count": total,
+        "outputs": deck_outputs,
+        "slides": rendered_slides,
+        "note": "Contact sheet is a preview only; upload individual slide exports or carousel_deck.pdf (for LinkedIn documents).",
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--spec", required=True, help="Card specification JSON path")
+    src = parser.add_mutually_exclusive_group(required=True)
+    src.add_argument("--spec", help="Single card specification JSON path")
+    src.add_argument("--deck", help="Multi-slide carousel deck JSON path")
     parser.add_argument("--brand", help="Optional Brand Kit JSON path")
     parser.add_argument("--preset", help="Override preset name from assets/presets.json")
     parser.add_argument("--locale", help="Override locale code (e.g. hi, hinglish, ur, ar, ta, es, ja)")
-    parser.add_argument("--out-prefix", required=True, help="Output file prefix (writes .svg, .brief.json, optional .png)")
+    parser.add_argument("--out-prefix", help="Output file prefix for --spec (writes .svg, .brief.json, optional .png)")
+    parser.add_argument("--out-dir", help="Output directory for --deck")
     parser.add_argument("--format", choices=("svg", "png", "both"), default="svg")
     parser.add_argument("--engine", choices=("auto", "pillow", "browser"), default="auto")
+    parser.add_argument("--pdf", action="store_true", help="Also build multi-page LinkedIn document PDF (with --deck)")
+    parser.add_argument("--no-sheet", action="store_true", help="Skip contact_sheet.png generation (with --deck)")
     args = parser.parse_args()
     try:
-        with open(args.spec, encoding="utf-8-sig") as f:
-            spec = json.load(f)
         brand_doc = None
         if args.brand:
             with open(args.brand, encoding="utf-8-sig") as f:
                 brand_doc = json.load(f)
-        res = render(spec, args.out_prefix, brand_doc, args.preset, args.format, args.engine, args.locale)
+        if args.deck:
+            if not args.out_dir:
+                parser.error("--deck requires --out-dir")
+            with open(args.deck, encoding="utf-8-sig") as f:
+                deck_doc = json.load(f)
+            res = render_deck(
+                deck_doc, args.out_dir, brand_doc, args.preset, args.locale,
+                args.format, args.engine, make_sheet=not args.no_sheet, make_pdf=args.pdf,
+            )
+        else:
+            if not args.out_prefix:
+                parser.error("--spec requires --out-prefix")
+            with open(args.spec, encoding="utf-8-sig") as f:
+                spec = json.load(f)
+            res = render(spec, args.out_prefix, brand_doc, args.preset, args.format, args.engine, args.locale)
         print(json.dumps(res, indent=2, ensure_ascii=False))
     except (OSError, ValueError, KeyError, RuntimeError, ImportError) as err:
         sys.exit("Render error: " + str(err))

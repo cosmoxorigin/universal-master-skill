@@ -1,0 +1,24 @@
+{
+  "_synthetic": true,
+  "niches": [
+    {
+      "niche": "home construction budget checklist",
+      "source": "synthetic_pinterest_trends",
+      "points": [["2026-06-07", 22], ["2026-06-14", 31], ["2026-06-21", 44], ["2026-06-28", 61]],
+      "keywords": ["home construction budget checklist", "house quote comparison", "hidden building costs"],
+      "observed_pin_supply": 320
+    },
+    {
+      "niche": "small balcony monsoon decor",
+      "source": "synthetic_pinterest_trends",
+      "points": [["2026-06-07", 18], ["2026-06-14", 25], ["2026-06-21", 34], ["2026-06-28", 41]],
+      "keywords": ["small balcony ideas", "waterproof balcony decor", "budget balcony makeover"]
+    },
+    {
+      "niche": "viral gadget flash trend",
+      "source": "synthetic_pinterest_trends",
+      "points": [["2026-06-07", 10], ["2026-06-14", 85], ["2026-06-21", 9]],
+      "keywords": ["cool gadget ideas"]
+    }
+  ]
+}

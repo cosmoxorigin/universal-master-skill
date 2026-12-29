@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 
-EXCLUDE_DIRS = {"__pycache__", ".git", ".venv", "venv", "dist", "build", "tests", "docs"}
+EXCLUDE_DIRS = {"__pycache__", ".git", ".github", ".venv", "venv", "dist", "build", "tests", "docs"}
 EXCLUDE_FILES = {"README.md", ".gitignore"}
 EXCLUDE_EXTS = {".pyc", ".pyo", ".pyd", ".skill"}
 
@@ -130,12 +130,12 @@ def validate(skill_dir):
                     json.loads(_read_text(p), object_pairs_hook=unique_pairs)
                 except (ValueError, json.JSONDecodeError) as e:
                     errors.append(f"Invalid JSON in assets/{fn}: {e}")
-            elif fn.endswith(".svg"):
+            elif fn.endswith((".svg", ".xml")):
                 asset_count += 1
                 try:
                     ET.parse(p)
                 except ET.ParseError as e:
-                    errors.append(f"Invalid SVG XML in assets/{fn}: {e}")
+                    errors.append(f"Invalid XML in assets/{fn}: {e}")
 
     # Cross-check orphan files across references/, scripts/, assets/
     corpus_parts = [_read_text(md) for md in md_files]

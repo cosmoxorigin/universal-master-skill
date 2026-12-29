@@ -1,0 +1,65 @@
+{
+  "_synthetic": true,
+  "outcomes": [
+    {
+      "observed_on": "2026-06-15",
+      "channel": "pinterest",
+      "niche": "home construction budget checklist",
+      "hook_pattern": "checklist",
+      "template": "checklist",
+      "locale": "hinglish",
+      "impressions": 4200,
+      "saves": 140,
+      "clicks": 95,
+      "qualified_leads": 3,
+      "wins": 1,
+      "revenue": "15000",
+      "spend": "500"
+    },
+    {
+      "observed_on": "2026-06-22",
+      "channel": "pinterest",
+      "niche": "home construction budget checklist",
+      "hook_pattern": "checklist",
+      "template": "checklist",
+      "locale": "hi",
+      "impressions": 3800,
+      "saves": 125,
+      "clicks": 82,
+      "qualified_leads": 2,
+      "wins": 1,
+      "revenue": "18000",
+      "spend": "500"
+    },
+    {
+      "observed_on": "2026-06-24",
+      "channel": "pinterest",
+      "niche": "home construction budget checklist",
+      "hook_pattern": "comparison",
+      "template": "comparison",
+      "locale": "hinglish",
+      "impressions": 2900,
+      "saves": 90,
+      "clicks": 60,
+      "qualified_leads": 2,
+      "wins": 0,
+      "revenue": "0",
+      "spend": "400"
+    },
+    {
+      "observed_on": "2026-06-26",
+      "channel": "pinterest",
+      "niche": "viral gadget flash trend",
+      "hook_pattern": "question",
+      "template": "quote",
+      "locale": "en",
+      "impressions": 1600,
+      "saves": 4,
+      "clicks": 3,
+      "qualified_leads": 0,
+      "wins": 0,
+      "revenue": "0",
+      "spend": "400"
+    }
+  ]
+}
