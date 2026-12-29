@@ -13,6 +13,7 @@ import zipfile
 
 
 EXCLUDE_DIRS = {"__pycache__", ".git", ".venv", "venv", "dist", "build", "tests"}
+EXCLUDE_FILES = {"README.md", ".gitignore"}
 EXCLUDE_EXTS = {".pyc", ".pyo", ".pyd", ".skill"}
 
 
@@ -182,7 +183,7 @@ def package_skill(skill_dir, out_dir, name):
         for dirpath, dirnames, filenames in os.walk(root):
             dirnames[:] = sorted(d for d in dirnames if d not in EXCLUDE_DIRS)
             for fn in sorted(filenames):
-                if os.path.splitext(fn)[1].lower() in EXCLUDE_EXTS:
+                if fn in EXCLUDE_FILES or os.path.splitext(fn)[1].lower() in EXCLUDE_EXTS:
                     continue
                 full = os.path.join(dirpath, fn)
                 if os.path.abspath(full) == archive_path:
