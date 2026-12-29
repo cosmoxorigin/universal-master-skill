@@ -465,7 +465,8 @@ class TestMultilingual(unittest.TestCase):
             with open(res["outputs"]["svg"], encoding="utf-8") as f:
                 svg = f.read()
             self.assertIn('direction="rtl"', svg)
-            self.assertIn('text-anchor="end"', svg)
+            self.assertIn('text-anchor="start"', svg)
+            self.assertNotIn('text-anchor="end"', svg)
             with open(res["outputs"]["brief"], encoding="utf-8") as f:
                 brief = json.load(f)
             self.assertEqual(check.inspect_layout(brief)["flags"], [])

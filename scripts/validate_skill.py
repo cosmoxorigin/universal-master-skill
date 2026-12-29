@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 
-EXCLUDE_DIRS = {"__pycache__", ".git", ".venv", "venv", "dist", "build", "tests"}
+EXCLUDE_DIRS = {"__pycache__", ".git", ".venv", "venv", "dist", "build", "tests", "docs"}
 EXCLUDE_FILES = {"README.md", ".gitignore"}
 EXCLUDE_EXTS = {".pyc", ".pyo", ".pyd", ".skill"}
 

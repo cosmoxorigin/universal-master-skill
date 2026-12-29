@@ -163,7 +163,8 @@ def _render_svg(spec, palette, preset, brand_name):
     direction = "rtl" if is_rtl else "ltr"
     lh_mult = max(loc_cfg.get("line_height_mult", 1.22), 1.38 if (has_indic or is_rtl) else (1.34 if has_cjk else 1.22))
     font_family = loc_cfg.get("font_stack", "Noto Sans, Inter, Segoe UI, sans-serif")
-    text_anchor = "end" if is_rtl else "start"
+    # In SVG with direction="rtl", text-anchor="start" aligns to the right edge and flows leftward.
+    text_anchor = "start"
     text_x = (inner_x + inner_w) if is_rtl else inner_x
 
     dir_attr = ' direction="rtl"' if is_rtl else ""
@@ -223,7 +224,7 @@ def _render_svg(spec, palette, preset, brand_name):
             gap = 22
             item_h = min(168, max(88, (body_max_h - gap * (len(items) - 1)) // len(items)))
             item_font = max(24, min(34, int(item_h * 0.24)))
-            item_chars = max(18, int((inner_w - 110) / (item_font * 0.50)))
+            item_chars = max(16, int((inner_w - 140) / (item_font * 0.58)))
             iy = cy
             for idx, item in enumerate(items, 1):
                 if iy + item_h > footer_y - 16:
@@ -310,16 +311,18 @@ def _render_svg(spec, palette, preset, brand_name):
         blocks.append({"id": "body", "box": [inner_x, cy, inner_w, b_h], "fg": fg, "bg": bg, "intended_copy": " ".join(b_lines)})
 
     # Footer pill + brand label
-    elems.append(f'<line x1="{inner_x}" y1="{footer_y}" x2="{inner_x + inner_w}" y2="{footer_y}" stroke="{dom}" stroke-opacity="0.16" stroke-width="2"/>')
+    elems.append(f'<line x1="{inner_x}" y1="{footer_y}" x2="{inner_x + inner_w}" y2="{footer_y}" stroke="{fg}" stroke-opacity="0.18" stroke-width="2"/>')
     if brand_label:
         bl_x = (inner_x + inner_w) if is_rtl else inner_x
         elems.append(_svg_text_block([brand_label], bl_x, footer_y + 52, 24, 28, muted_fg, 600, font_family, anchor=text_anchor))
     if cta:
+        cta_bg = dom if theme == "light" else surf
+        cta_fg = on_dom if theme == "light" else dom
         cta_w = min(int(inner_w * 0.62), max(220, len(cta) * 16 + 56))
         cta_x = inner_x if is_rtl else (inner_x + inner_w - cta_w)
-        elems.append(f'<rect x="{cta_x}" y="{footer_y + 18}" width="{cta_w}" height="56" rx="28" fill="{dom}"/>')
-        elems.append(_svg_text_block([cta], cta_x + cta_w // 2, footer_y + 54, 22, 26, on_dom, 700, font_family, anchor="middle"))
-        blocks.append({"id": "cta", "box": [cta_x, footer_y + 18, cta_w, 56], "fg": on_dom, "bg": dom, "intended_copy": cta})
+        elems.append(f'<rect x="{cta_x}" y="{footer_y + 18}" width="{cta_w}" height="56" rx="28" fill="{cta_bg}"/>')
+        elems.append(_svg_text_block([cta], cta_x + cta_w // 2, footer_y + 54, 22, 26, cta_fg, 700, font_family, anchor="middle"))
+        blocks.append({"id": "cta", "box": [cta_x, footer_y + 18, cta_w, 56], "fg": cta_fg, "bg": cta_bg, "intended_copy": cta})
 
     elems.append("</svg>")
     svg = "\n".join(elems) + "\n"
