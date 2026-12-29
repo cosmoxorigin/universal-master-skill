@@ -1,0 +1,11 @@
+{
+  "brand":"Fictional example",
+  "placement":"portrait feed post",
+  "objective":"save this quotation checklist",
+  "width":1080,"height":1350,"safe":[72,80,72,80],
+  "blocks":[
+    {"id":"photo","box":[0,0,1080,720],"decorative":true},
+    {"id":"title","box":[84,760,900,190],"fg":"#132B2B","bg":"#FAF4E7","intended_copy":"Compare the scope first"},
+    {"id":"detail","box":[84,988,900,154],"fg":"#132B2B","bg":"#FAF4E7"}
+  ]
+}

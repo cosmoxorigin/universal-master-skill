@@ -1,0 +1,14 @@
+interface:
+  display_name: Universal Master Skill
+  short_description: Create graphics, audit SEO and measure campaign results
+  default_prompt: Use $universal-master in Graphics Mode to design a branded post
+    for each of my four social channels.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

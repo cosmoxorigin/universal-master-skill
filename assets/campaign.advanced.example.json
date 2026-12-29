@@ -1,0 +1,80 @@
+{
+  "_synthetic": true,
+  "brand": "fictional-demo",
+  "market": "IN",
+  "language": "hi",
+  "as_of": "2026-06-30",
+  "assets": [
+    {
+      "id": "home",
+      "channel": "website",
+      "url": "https://example.com/estimate",
+      "status": 200,
+      "indexable": true,
+      "intent": "home estimate",
+      "html": "<title>Home estimate</title><meta name='description' content='Itemized home budget guide'><link rel='canonical' href='https://example.com/estimate'><h1>घर का बजट</h1><img src='house.jpg' alt='Itemized scope checklist'>",
+      "cta_required": true,
+      "cta_url": "https://example.com/enquire?utm_source=web&utm_medium=organic&utm_campaign=q2_guide&utm_content=v1",
+      "utm": { "source": "web", "medium": "organic", "campaign": "q2_guide", "content": "v1" },
+      "previous": [1500, 75],
+      "current": [1800, 54],
+      "comparable": true
+    },
+    {
+      "id": "clip",
+      "channel": "instagram",
+      "copy": "घर बनाने से पहले ये तीन खर्च लिखें।",
+      "intent": "home estimate",
+      "review_due": "2026-07-15"
+    }
+  ],
+  "trends": [
+    {
+      "topic": "estimate",
+      "source": "synthetic",
+      "channel": "website",
+      "metric": "enquiries",
+      "days": 7,
+      "points": [["2026-06-14", 0], ["2026-06-21", 3], ["2026-06-28", 5]],
+      "comparable": true
+    }
+  ],
+  "period": "2026-06",
+  "currency": "INR",
+  "attribution": "last_non_direct_touch",
+  "gross_margin_pct": 40,
+  "sessions": { "instagram": 420, "pinterest": 310, "linkedin": 180 },
+  "spend": { "instagram": "600", "pinterest": "400", "linkedin": "1000" },
+  "eligible_opportunities": { "instagram": 2, "linkedin": 1 },
+  "sales": [
+    {
+      "channel": "instagram",
+      "first_touch": "pinterest",
+      "assists": ["pinterest"],
+      "lead_id": "l1",
+      "qualified": true,
+      "deal_id": "d1",
+      "revenue": "15000"
+    },
+    {
+      "channel": "linkedin",
+      "first_touch": "linkedin",
+      "assists": ["instagram"],
+      "lead_id": "l2",
+      "qualified": true,
+      "deal_id": "d2",
+      "revenue": "25000"
+    },
+    {
+      "channel": "instagram",
+      "first_touch": "instagram",
+      "lead_id": "l3",
+      "qualified": true
+    },
+    {
+      "channel": "unknown",
+      "lead_id": "l4",
+      "qualified": null
+    }
+  ]
+}

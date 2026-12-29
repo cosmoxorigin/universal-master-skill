@@ -1,0 +1,26 @@
+{
+  "_synthetic": true,
+  "brand_id": "fictional-demo",
+  "boards": [
+    {
+      "name": "Home Renovation Checklists",
+      "intent": "planning",
+      "primary_keywords": ["home renovation checklist", "quotation comparison", "house remodel guide"]
+    },
+    {
+      "name": "House Budget Planning",
+      "intent": "cost_control",
+      "primary_keywords": ["house construction budget", "hidden building costs", "estimate planner"]
+    },
+    {
+      "name": "Material Comparison Guides",
+      "intent": "comparison",
+      "primary_keywords": ["construction material comparison", "flooring options guide", "finish checklist"]
+    },
+    {
+      "name": "Contractor Scope Tips",
+      "intent": "vendor_selection",
+      "primary_keywords": ["contractor quote checklist", "BOQ template", "work scope agreement"]
+    }
+  ]
+}

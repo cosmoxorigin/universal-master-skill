@@ -1,0 +1,19 @@
+{
+  "brand":"fictional-demo","market":"IN","language":"hi","as_of":"2026-06-30",
+  "assets":[
+    {"id":"home","channel":"website","url":"https://example.com/estimate",
+     "status":200,"indexable":true,"intent":"home estimate",
+     "html":"<title>Home estimate</title><meta name='robots' content='noindex'><h1>घर का बजट</h1><img src='house.jpg'>",
+     "cta_required":true,"cta_url":"https://example.com/enquire",
+     "previous":[1500,75],"current":[1800,54],"comparable":true},
+    {"id":"clip","channel":"instagram","copy":"घर बनाने से पहले ये तीन खर्च लिखें।",
+     "intent":"home estimate","review_due":"2026-06-15"}
+  ],
+  "trends":[{"topic":"estimate","source":"synthetic","channel":"website","metric":"enquiries","days":7,
+             "points":[["2026-06-14",0],["2026-06-21",3],["2026-06-28",5]],"comparable":true}],
+  "period":"2026-06","currency":"INR","attribution":"one assigned acquisition channel per lead",
+  "spend":{"instagram":"600"},
+  "sales":[{"channel":"instagram","lead_id":"l1","qualified":true,"deal_id":"d1","revenue":"15000"},
+           {"channel":"instagram","lead_id":"l1","qualified":true,"deal_id":"d1","revenue":"15000"},
+           {"channel":"unknown","lead_id":"l2","qualified":null}]
+}

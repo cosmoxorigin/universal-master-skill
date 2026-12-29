@@ -1,0 +1,75 @@
+{
+  "_synthetic": true,
+  "brand_id": "fictional-demo",
+  "campaign_id": "home_quote_checklist_q3",
+  "timezone": "Asia/Kolkata",
+  "start_date": "2026-07-01",
+  "days": 30,
+  "owner": "growth_lead",
+  "medium": "organic",
+  "primary_cta": "Save checklist & request itemized scope",
+  "destination_url": "https://example.com/estimate?lang=hi#checklist",
+  "claims": [
+    { "id": "claim-001", "status": "synthetic", "statement": "Itemized scope separates material, labour and exclusions." }
+  ],
+  "channels": [
+    {
+      "channel": "pinterest",
+      "account": "@example_demo",
+      "cadence_days": 5,
+      "max_posts": 4,
+      "angles": [
+        {
+          "id": "scope_compare",
+          "format": "pin",
+          "board": "Home Renovation Checklists",
+          "hook": "2 Home Construction Quotes Compare Karne Ka 5-Point Checklist",
+          "copy": "Low quote aur complete quote mein difference scope exclusions se hota hai. Compare items side by side before finalizing.",
+          "keywords": ["home construction checklist", "renovation quotation india", "house budget planner"],
+          "claim_ids": ["claim-001"]
+        },
+        {
+          "id": "hidden_costs",
+          "format": "pin",
+          "board": "House Budget Planning",
+          "hook": "Ghar Banane Se Pehle Ye 3 Hidden Costs Zaroor Likhein",
+          "copy": "Plumbing fixtures, electrical points aur site cleanup aksar base estimate se bahar rehte hain.",
+          "keywords": ["hidden construction costs", "home budget checklist"],
+          "claim_ids": ["claim-001"]
+        }
+      ]
+    },
+    {
+      "channel": "instagram",
+      "account": "@example_demo",
+      "cadence_days": 7,
+      "start_offset_days": 1,
+      "max_posts": 3,
+      "angles": [
+        {
+          "id": "carousel_inclusions",
+          "format": "carousel",
+          "hook": "Sasta quotation mehnga kyun padta hai?",
+          "copy": "Swipe karke inclusions, material grade aur exclusions check karo.",
+          "claim_ids": ["claim-001"]
+        }
+      ]
+    },
+    {
+      "channel": "linkedin",
+      "account": "example-demo",
+      "cadence_days": 10,
+      "start_offset_days": 2,
+      "max_posts": 2,
+      "angles": [
+        {
+          "id": "buyer_decision_brief",
+          "format": "document",
+          "hook": "Comparing vendor quotes on total price alone creates variance later.",
+          "copy": "Standardize the bill of quantities first so every bid prices the same deliverables.",
+          "claim_ids": ["claim-001"]
+        }
+      ]
+    }
+  ]
+}

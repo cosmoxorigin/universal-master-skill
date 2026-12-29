@@ -1,0 +1,459 @@
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unicodedata
+import unittest
+import zipfile
+from datetime import date
+from decimal import Decimal
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+SCRIPTS = os.path.join(ROOT, "scripts")
+ASSETS = os.path.join(ROOT, "assets")
+sys.path.insert(0, SCRIPTS)
+
+import campaign
+import check
+import content_qa
+import experiment
+import growth
+import ingest
+import pinterest_csv
+import recycle
+import render
+import resize
+import validate_skill
+import xml.etree.ElementTree as ET
+
+
+def run_script(script_name, args, stdin_data=None):
+    return subprocess.run(
+        [sys.executable, "-B", os.path.join(SCRIPTS, script_name), *args],
+        input=stdin_data,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+
+
+class TestGrowthAnalytics(unittest.TestCase):
+    def test_example_campaign_cli_and_stdin(self):
+        p = os.path.join(ASSETS, "campaign.example.json")
+        r = run_script("growth.py", [p])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        data = json.loads(r.stdout)
+        self.assertEqual(data["sales"]["channels"]["instagram"]["cost_per_qualified"], "600.00")
+        self.assertEqual(data["sales"]["totals"]["wins"], 1)
+        self.assertFalse(data["sales"]["partial"])
+
+        with open(p, encoding="utf-8") as f:
+            raw = f.read()
+        r2 = run_script("growth.py", ["-"], stdin_data=raw)
+        self.assertEqual(r2.returncode, 0, r2.stderr)
+        self.assertEqual(json.loads(r2.stdout), data)
+
+    def test_advanced_multitouch_margin_roas_and_close_rate(self):
+        p = os.path.join(ASSETS, "campaign.advanced.example.json")
+        r = run_script("growth.py", [p])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        sales = json.loads(r.stdout)["sales"]
+        # Revenue credited ONCE per deal (15000 + 25000 = 40000)
+        self.assertEqual(sales["totals"]["wins"], 2)
+        self.assertEqual(sales["totals"]["revenue"], "40000")
+        self.assertEqual(sales["totals"]["spend"], "2000")
+        self.assertEqual(sales["totals"]["roas"], "20.00")
+        self.assertEqual(sales["totals"]["gross_profit"], "16000.00")
+        self.assertEqual(sales["totals"]["contribution_after_spend"], "14000.00")
+        # Assists reported separately without inflating attributed revenue
+        self.assertEqual(sales["channels"]["pinterest"]["wins"], 0)
+        self.assertEqual(sales["channels"]["pinterest"]["assisted_wins"], 1)
+        self.assertEqual(sales["channels"]["pinterest"]["assisted_revenue"], "15000")
+        self.assertEqual(sales["channels"]["pinterest"]["first_touch_leads"], 1)
+        self.assertEqual(sales["channels"]["instagram"]["roas"], "25.00")
+        self.assertEqual(sales["channels"]["instagram"]["close_rate"], "0.50")
+        self.assertEqual(sales["channels"]["linkedin"]["breakeven_roas"], "2.50")
+
+    def test_channel_normalization_and_dup_spend(self):
+        res = growth.sales({
+            "currency": "INR", "period": "2026-06", "attribution": "last",
+            "spend": {"Instagram": "500"},
+            "sales": [{"channel": " instagram ", "lead_id": "l1", "qualified": True}],
+        })
+        self.assertEqual(list(res["channels"].keys()), ["instagram"])
+        self.assertEqual(res["channels"]["instagram"]["cost_per_qualified"], Decimal("500.00"))
+        with self.assertRaises(ValueError):
+            growth.sales({
+                "currency": "INR", "period": "2026-06", "attribution": "last",
+                "spend": {"Instagram": "500", "instagram": "100"},
+                "sales": [],
+            })
+
+    def test_per_channel_vs_cross_channel_bad_leads(self):
+        same = growth.sales({
+            "currency": "INR", "period": "2026-06", "attribution": "a",
+            "spend": {"ig": "500", "fb": "400"},
+            "sales": [
+                {"channel": "ig", "lead_id": "l1", "qualified": True},
+                {"channel": "fb", "lead_id": "l2", "qualified": True},
+                {"channel": "fb", "lead_id": "l2", "qualified": False},
+            ],
+        })
+        self.assertEqual(same["channels"]["ig"]["cost_per_qualified"], Decimal("500.00"))
+        self.assertIsNone(same["channels"]["fb"]["cost_per_qualified"])
+        self.assertTrue(same["partial"])
+
+        cross = growth.sales({
+            "currency": "INR", "period": "2026-06", "attribution": "a",
+            "spend": {"ig": "500", "fb": "400"},
+            "sales": [
+                {"channel": "ig", "lead_id": "l1", "qualified": True},
+                {"channel": "fb", "lead_id": "l1", "qualified": True},
+            ],
+        })
+        self.assertIsNone(cross["channels"]["ig"]["cost_per_qualified"])
+        self.assertIsNone(cross["channels"]["fb"]["cost_per_qualified"])
+
+    def test_disqualified_won_deal_warning(self):
+        s = growth.sales({
+            "currency": "INR", "period": "2026-06", "attribution": "a",
+            "sales": [{"channel": "ig", "lead_id": "l1", "qualified": False, "deal_id": "d1", "revenue": "5000"}],
+        })
+        self.assertEqual(s["warnings"], ["won_deal_on_disqualified_lead:d1"])
+
+    def test_baseline_comparison_and_regressions(self):
+        base_in = {
+            "brand": "b", "market": "IN", "language": "hi", "as_of": "2026-05-31",
+            "currency": "INR", "period": "2026-05", "attribution": "last",
+            "assets": [{"id": "home", "channel": "website", "url": "https://example.com/", "html": "<title>T</title><meta name='robots' content='noindex'>", "indexable": True}],
+            "spend": {"instagram": "500"},
+            "sales": [{"channel": "instagram", "lead_id": "l1", "qualified": True, "deal_id": "d1", "revenue": "10000"}],
+        }
+        base_out = json.loads(json.dumps(growth.run(base_in), default=str))
+        cur_in = {
+            "brand": "b", "market": "IN", "language": "hi", "as_of": "2026-06-30",
+            "currency": "INR", "period": "2026-06", "attribution": "last",
+            "assets": [{"id": "home", "channel": "website", "url": "https://example.com/", "html": "<title>T</title><meta name='description' content='d'><h1>H</h1><link rel='canonical' href='https://example.com/'>"}],
+            "spend": {"instagram": "1000"},
+            "sales": [{"channel": "instagram", "lead_id": "l2", "qualified": True, "deal_id": "d2", "revenue": "6000"}],
+        }
+        cur_out = growth.run(cur_in, baseline=base_out)
+        comp = cur_out["comparison"]
+        self.assertIn("instagram:revenue_down", comp["regressions"])
+        self.assertIn("instagram:roas_down", comp["regressions"])
+        self.assertIn("instagram:cpql_up", comp["regressions"])
+        self.assertEqual(comp["assets"][0]["resolved_blockers"], ["check_noindex"])
+
+        # Mismatched brand must fail
+        base_wrong = dict(base_out, brand="other")
+        with self.assertRaises(ValueError):
+            growth.run(cur_in, baseline=base_wrong)
+
+    def test_trend_validation_and_nan_reject(self):
+        with self.assertRaises(ValueError):
+            growth.trend({"topic": "t", "source": "s", "metric": "m", "channel": "c", "days": 7, "points": [["2026-06-14", 1, "x"]]}, date(2026, 6, 30))
+        with self.assertRaises(ValueError):
+            growth.number(True)
+        r = run_script("growth.py", ["-"], stdin_data='{"brand":"b","market":"IN","language":"hi","as_of":"2026-06-30","trends":[{"topic":"t","source":"s","metric":"m","channel":"c","days":7,"points":[["2026-06-14",NaN]]}]}')
+        self.assertNotEqual(r.returncode, 0)
+
+
+class TestContentQA(unittest.TestCase):
+    def test_placeholders_and_script_skipping(self):
+        res = content_qa.audit({"assets": [
+            {"id": "p1", "channel": "website", "title": "[TODO] Title", "html": "<title>[TODO] Title</title><h1>OK</h1>"},
+            {"id": "p2", "channel": "website", "html": "<title>OK</title><meta name='description' content='d'><h1>Real</h1><script>var s='{{tpl}}<h1>fake</h1>';</script><style>/* [TODO] */</style><link rel='canonical' href='https://example.com/'>", "url": "https://example.com/"},
+            {"id": "p3", "channel": "website", "html": "<title>OK</title><h1>{{heading}}</h1>"},
+            {"id": "p4", "channel": "website", "html": "<title>OK</title><meta name='description' content='[TODO] add desc'><h1>OK</h1>"},
+        ]}, date(2026, 6, 30))
+        by_id = {x["id"]: x for x in res}
+        self.assertIn("unresolved_copy_placeholder", by_id["p1"]["blockers"])
+        self.assertEqual(by_id["p2"]["blockers"], [])
+        self.assertNotIn("review_multiple_h1", by_id["p2"]["review"])
+        self.assertIn("unresolved_copy_placeholder", by_id["p3"]["blockers"])
+        self.assertIn("unresolved_copy_placeholder", by_id["p4"]["blockers"])
+
+    def test_utm_and_review_due_type_validation(self):
+        with self.assertRaises(ValueError):
+            content_qa.audit({"assets": [{"id": "u", "channel": "website", "utm": "bad"}]}, date(2026, 6, 30))
+        with self.assertRaises(ValueError):
+            content_qa.audit({"assets": [{"id": "u", "channel": "website", "utm": {"source": 123}}]}, date(2026, 6, 30))
+        with self.assertRaises(ValueError):
+            content_qa.audit({"assets": [{"id": "u", "channel": "website", "review_due": 20260630}]}, date(2026, 6, 30))
+
+
+class TestCheckAndResize(unittest.TestCase):
+    def test_brief_preset_and_pixel_contrast(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as td:
+            good_img = os.path.join(td, "good.png")
+            bad_img = os.path.join(td, "bad.png")
+            Image.new("RGB", (1080, 1350), (250, 244, 231)).save(good_img)
+            Image.new("RGB", (1080, 1350), (20, 42, 42)).save(bad_img)
+
+            r_good = run_script("check.py", ["--brief", os.path.join(ASSETS, "brief.json"), "--preset", "instagram-carousel", "--pixel-contrast", good_img])
+            self.assertEqual(r_good.returncode, 0, r_good.stderr)
+            d_good = json.loads(r_good.stdout)
+            self.assertEqual(d_good["files"][0]["flags"], [])
+            self.assertGreater(d_good["files"][0]["pixel_contrast"]["regions"]["title"]["median_contrast"], 13.0)
+
+            r_bad = run_script("check.py", ["--brief", os.path.join(ASSETS, "brief.json"), "--preset", "instagram-carousel", "--pixel-contrast", bad_img])
+            self.assertEqual(r_bad.returncode, 0, r_bad.stderr)
+            d_bad = json.loads(r_bad.stdout)
+            self.assertIn("low_pixel_contrast_risk:title", d_bad["files"][0]["flags"])
+
+    def test_list_presets_and_validation(self):
+        r = run_script("check.py", ["--list-presets"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        presets = json.loads(r.stdout)
+        self.assertIn("pinterest-pin", presets)
+        self.assertIn("instagram-reel", presets)
+
+        with self.assertRaises(ValueError):
+            check.inspect_layout({"width": 100, "height": 100, "blocks": [{"id": "b", "box": [0, 0, 10, 10], "decorative": "false"}]})
+        with self.assertRaises(ValueError):
+            check.inspect_layout({"width": 100, "height": 100, "safe": [10, 10], "blocks": []})
+        nfc = unicodedata.normalize("NFC", "\u0915\u093c\u0940\u092e\u0924")
+        nfd = unicodedata.normalize("NFD", "\u0958\u0940\u092e\u0924")
+        lay = check.inspect_layout({"width": 100, "height": 100, "safe": [0, 0, 0, 0], "blocks": [{"id": "h", "box": [0, 0, 50, 50], "fg": "#000000", "bg": "#FFFFFF", "intended_copy": nfc, "observed_copy": nfd}]})
+        self.assertEqual(lay["flags"], [])
+
+    def test_resize_all_four_contain_and_cover(self):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "master.png")
+            out_dir = os.path.join(td, "out")
+            Image.new("RGB", (1600, 1600), (30, 80, 100)).save(src)
+            manifest = resize.export_variants(src, ["all-four"], out_dir, mode="contain", bg="#FAF4E7", fmt="png")
+            self.assertEqual(len(manifest["outputs"]), 4)
+            sizes = {o["preset"]: (o["width"], o["height"]) for o in manifest["outputs"]}
+            self.assertEqual(sizes["pinterest-pin"], (1000, 1500))
+            self.assertEqual(sizes["instagram-carousel"], (1080, 1350))
+            self.assertEqual(sizes["facebook-feed"], (1080, 1350))
+            self.assertEqual(sizes["linkedin-square"], (1200, 1200))
+            for o in manifest["outputs"]:
+                self.assertTrue(os.path.isfile(o["path"]))
+                with Image.open(o["path"]) as im:
+                    self.assertEqual(im.size, (o["width"], o["height"]))
+
+            # Cover mode flags crop review
+            m_cov = resize.export_variants(src, ["youtube-thumbnail"], out_dir, mode="cover", focus=(0.5, 0.25), fmt="jpeg")
+            self.assertIn("verify_crop_and_text_edges", m_cov["outputs"][0]["warnings"])
+
+
+class TestIngest(unittest.TestCase):
+    def test_csv_pii_stripping_and_growth_pipeline(self):
+        with tempfile.TemporaryDirectory() as td:
+            sales_csv = os.path.join(td, "sales.csv")
+            spend_csv = os.path.join(td, "spend.csv")
+            with open(sales_csv, "w", encoding="utf-8", newline="") as f:
+                f.write("lead_id,channel,qualified,deal_id,revenue,email,phone,assists\n")
+                f.write("l1,Instagram,true,d1,15000,a@b.com,9999999999,pinterest|linkedin\n")
+                f.write("l2,unknown,, , ,x@y.com,,\n")
+            with open(spend_csv, "w", encoding="utf-8", newline="") as f:
+                f.write("channel,spend\ninstagram,600\n")
+
+            r = run_script("ingest.py", [
+                "--brand", "acme", "--market", "IN", "--language", "hi", "--as-of", "2026-06-30",
+                "--sales", sales_csv, "--spend", spend_csv,
+                "--currency", "INR", "--period", "2026-06", "--attribution", "last",
+            ])
+            self.assertEqual(r.returncode, 0, r.stderr)
+            doc = json.loads(r.stdout)
+            self.assertIn("email", doc["_excluded_columns"]["sales"])
+            self.assertIn("phone", doc["_excluded_columns"]["sales"])
+            self.assertNotIn("a@b.com", r.stdout)
+            self.assertEqual(doc["sales"][0]["assists"], ["pinterest", "linkedin"])
+            self.assertIsNone(doc["sales"][1]["qualified"])
+
+            # Feed straight into growth.py
+            rg = run_script("growth.py", ["-"], stdin_data=r.stdout)
+            self.assertEqual(rg.returncode, 0, rg.stderr)
+            out = json.loads(rg.stdout)
+            self.assertEqual(out["sales"]["channels"]["instagram"]["roas"], "25.00")
+
+
+class TestExperiment(unittest.TestCase):
+    def test_sample_size_and_low_traffic_warning(self):
+        ss = experiment.calc_sample_size(0.04, 0.01, 0.05, 0.80, daily_traffic=200)
+        self.assertGreater(ss["sample_per_variant"], 5000)
+        self.assertEqual(ss["estimated_days"], 68)
+        self.assertNotIn("feasibility_warning", ss)
+
+        ss_slow = experiment.calc_sample_size(0.04, 0.01, 0.05, 0.80, daily_traffic=100)
+        self.assertIn("feasibility_warning", ss_slow)
+
+    def test_evaluate_winner_fisher_srm_and_guardrail(self):
+        win = experiment.evaluate_ab(3000, 120, 3000, 175, min_sample=2500)
+        self.assertEqual(win["method"], "two_proportion_z")
+        self.assertEqual(win["verdict"], "variant_winner")
+
+        guard = experiment.evaluate_ab(3000, 120, 3000, 175, guardrail_a=0.95, guardrail_b=0.80)
+        self.assertEqual(guard["verdict"], "lift_with_guardrail_breach")
+
+        fish = experiment.evaluate_ab(20, 1, 20, 8)
+        self.assertEqual(fish["method"], "fisher_exact")
+        self.assertLess(fish["p_value"], 0.05)
+
+        srm = experiment.evaluate_ab(1000, 50, 1400, 110)
+        self.assertEqual(srm["verdict"], "srm_warning_do_not_trust")
+
+
+class TestCampaignAndWebhooks(unittest.TestCase):
+    def test_plan_auto_utm_preserves_query_and_fragment(self):
+        url = campaign.add_utm("https://example.com/estimate?lang=hi#checklist", "pinterest", "organic", "q3_plan", "pin_1")
+        self.assertIn("lang=hi", url)
+        self.assertIn("utm_source=pinterest", url)
+        self.assertIn("utm_content=pin_1", url)
+        self.assertTrue(url.endswith("#checklist"))
+
+        with self.assertRaises(ValueError):
+            campaign.add_utm("https://example.com/?email=a@b.com", "pinterest", "organic", "c", "v1")
+
+    def test_30_day_plan_csv_and_webhook_approval_gate(self):
+        with open(os.path.join(ASSETS, "story.example.json"), encoding="utf-8") as f:
+            story = json.load(f)
+        doc = campaign.build_plan(story)
+        self.assertEqual(doc["total_items"], 9)  # 4 pin + 3 ig + 2 li
+        self.assertTrue(all(x["approval"] == "pending" and x["state"] == "draft" for x in doc["queue"]))
+        self.assertTrue(all("+05:30" in x["scheduled_local"] for x in doc["queue"]))
+
+        # Unapproved items must NOT export to webhooks
+        wh0 = campaign.export_webhook_payloads(doc)
+        self.assertEqual(wh0["ready_count"], 0)
+        self.assertEqual(wh0["skipped_count"], 9)
+
+        # Approve 2 items + duplicate 1 -> only 2 unique export
+        doc["queue"][0]["approval"] = "approved"
+        doc["queue"][1]["approval"] = "approved"
+        doc["queue"].append(dict(doc["queue"][0]))
+        wh1 = campaign.export_webhook_payloads(doc, dry_run=True)
+        self.assertEqual(wh1["ready_count"], 2)
+        self.assertTrue(all(p["dry_run"] is True for p in wh1["payloads"]))
+
+        with tempfile.TemporaryDirectory() as td:
+            csv_path = os.path.join(td, "q.csv")
+            campaign.write_csv(doc["queue"][:2], csv_path)
+            self.assertTrue(os.path.isfile(csv_path))
+
+
+class TestPinterestCsv(unittest.TestCase):
+    def test_example_pins_valid_and_anti_spam_spacing(self):
+        with open(os.path.join(ASSETS, "pinterest_pins.example.json"), encoding="utf-8") as f:
+            pins = json.load(f)
+        with open(os.path.join(ASSETS, "pinterest_boards.example.json"), encoding="utf-8") as f:
+            boards = json.load(f)
+        res = pinterest_csv.build_pinterest_csv(pins, boards, campaign_id="q3_test", min_days_same_url=7)
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertEqual(res["count"], 2)
+        self.assertIn("utm_source=pinterest", res["rows"][0]["Link"])
+        self.assertFalse(any("same_url_within_" in w for w in res["warnings"]))
+
+        # Move pin 2 to 2 days after pin 1 -> must warn!
+        pins["pins"][1]["publish_date"] = "2026-07-03T20:00:00"
+        res_close = pinterest_csv.build_pinterest_csv(pins, boards, min_days_same_url=7)
+        self.assertTrue(any("same_url_within_7d" in w for w in res_close["warnings"]))
+
+        # Bad board & >100 char title -> error!
+        pins["pins"][0]["board"] = "Unknown Board"
+        pins["pins"][0]["title"] = "x" * 105
+        res_bad = pinterest_csv.build_pinterest_csv(pins, boards)
+        self.assertFalse(res_bad["ok"])
+        self.assertEqual(len(res_bad["errors"]), 2)
+
+    def test_timezone_offset_converted_to_utc(self):
+        res = pinterest_csv.build_pinterest_csv({"pins": [
+            {"id": "p1", "title": "IST Pin", "board": "B", "media_url": "https://cdn.example.com/1.png",
+             "link": "https://example.com/1", "publish_date": "2026-07-01T20:00:00+05:30", "keywords": ["k"]},
+            {"id": "p2", "title": "UTC Pin", "board": "B", "media_url": "https://cdn.example.com/2.png",
+             "link": "https://example.com/2", "publish_date": "2026-07-01T20:00:00Z", "keywords": ["k"]},
+        ]})
+        self.assertEqual(res["rows"][0]["Publish date"], "2026-07-01T14:30:00")
+        self.assertEqual(res["rows"][1]["Publish date"], "2026-07-01T20:00:00")
+
+
+class TestRender(unittest.TestCase):
+    def test_all_templates_svg_and_check_integration(self):
+        with open(os.path.join(ASSETS, "brand.example.json"), encoding="utf-8") as f:
+            brand = json.load(f)
+        specs = [
+            {"template": "checklist", "preset": "pinterest-pin", "eyebrow": "Guide", "headline": "Check Quotes", "items": ["Item 1", "Item 2"], "cta": "Save"},
+            {"template": "comparison", "preset": "linkedin-square", "headline": "Scope vs Price", "left_title": "Low Bid", "left_items": ["Excludes cleanup"], "right_title": "Full Bid", "right_items": ["Includes cleanup"]},
+            {"template": "quote", "preset": "instagram-square", "quote": "Compare scope before price.", "attribution": "Field Guide"},
+            {"template": "quote", "preset": "pinterest-pin", "theme": "dark", "quote": "सस्ता कोटेशन अक्सर अधूरा होता है।", "attribution": "फील्ड गाइड", "cta": "सेव करें"},
+            {"template": "quote", "preset": "facebook-landscape", "quote": "Long landscape quote test to verify the block never overlaps the footer line or escapes the canvas bounds. " * 3, "attribution": "Tester", "cta": "Learn More"},
+            {"template": "carousel-slide", "preset": "instagram-carousel", "slide": "1/5", "headline": "Hidden Costs", "body": "Always list fixtures separately.", "cta": "Swipe"},
+            {"template": "carousel-slide", "preset": "facebook-landscape", "headline": "Landscape Slide", "body": "Long landscape body copy test that must stay cleanly inside the safe area above the footer bar. " * 3, "cta": "Read More"},
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            for i, sp in enumerate(specs):
+                out_prefix = os.path.join(td, f"card_{i}")
+                res = render.render(sp, out_prefix, brand_doc=brand, fmt="svg")
+                self.assertTrue(res["ok"])
+                ET.parse(res["outputs"]["svg"])
+                with open(res["outputs"]["brief"], encoding="utf-8") as f:
+                    brief = json.load(f)
+                lay = check.inspect_layout(brief)
+                self.assertEqual(lay["flags"], [], f"Template {sp['template']} flagged: {lay['flags']}")
+
+    def test_hindi_detection_and_browser_or_pillow_png(self):
+        spec = {
+            "template": "checklist",
+            "preset": "pinterest-pin",
+            "eyebrow": "चेकलिस्ट",
+            "headline": "घर का बजट",
+            "items": ["सही स्कोप लिखें", "मटेरियल ग्रेड जांचें"],
+            "cta": "सेव करें",
+        }
+        with tempfile.TemporaryDirectory() as td:
+            res = render.render(spec, os.path.join(td, "hi_pin"), fmt="both", engine="auto")
+            self.assertTrue(res["contains_devanagari"])
+            self.assertTrue(os.path.isfile(res["outputs"]["svg"]))
+            self.assertTrue(os.path.isfile(res["outputs"]["png"]))
+            # Browser engine produces crisp Hindi PNG; Pillow warns if raqm absent
+            if res["outputs"]["png_engine"] == "pillow":
+                self.assertTrue(any("devanagari" in w for w in res["warnings"]))
+            rc = run_script("check.py", ["--brief", res["outputs"]["brief"], "--preset", "pinterest-pin", "--pixel-contrast", res["outputs"]["png"]])
+            self.assertEqual(rc.returncode, 0, rc.stderr)
+
+
+class TestRecycle(unittest.TestCase):
+    def test_recycle_winners_remediation_and_trends(self):
+        with open(os.path.join(ASSETS, "campaign.advanced.example.json"), encoding="utf-8") as f:
+            adv = json.load(f)
+        g_out = json.loads(json.dumps(growth.run(adv), default=str))
+        plan = recycle.build_recycle_plan(g_out, destination_url="https://example.com/estimate")
+        winner_channels = {w["channel"] for w in plan["winners"]}
+        self.assertIn("instagram", winner_channels)
+        self.assertIn("linkedin", winner_channels)
+        self.assertEqual(len(plan["queue"]), 6)  # 3 remixes each for 2 winners
+        self.assertTrue(all("utm_source=" in item["tracked_url"] for item in plan["queue"]))
+        self.assertTrue(any(t["action"] == "run_small_test_asset_with_corroboration" for t in plan["trend_actions"]))
+
+        # Partial data must block declaring false winners
+        g_out["sales"]["partial"] = True
+        g_out["sales"]["excluded_leads"] = ["l9"]
+        plan_p = recycle.build_recycle_plan(g_out)
+        self.assertEqual(plan_p["winners"], [])
+        self.assertTrue(any(r["type"] == "data_hygiene" for r in plan_p["remediation"]))
+
+
+class TestValidateAndPackage(unittest.TestCase):
+    def test_validate_and_zip_package(self):
+        rep = validate_skill.validate(ROOT)
+        self.assertTrue(rep["ok"], f"Validation errors: {rep['errors']}")
+        self.assertEqual(rep["errors"], [])
+
+        with tempfile.TemporaryDirectory() as td:
+            pkg = validate_skill.package_skill(ROOT, td, rep["name"])
+            self.assertTrue(os.path.isfile(pkg["archive"]))
+            with zipfile.ZipFile(pkg["archive"]) as zf:
+                names = zf.namelist()
+                self.assertIn("universal-master/SKILL.md", names)
+                self.assertFalse(any("__pycache__" in n or n.endswith(".pyc") for n in names))
+                self.assertFalse(any("/tests/" in n for n in names))
+
+
+if __name__ == "__main__":
+    unittest.main()

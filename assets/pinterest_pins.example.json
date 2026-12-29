@@ -1,0 +1,26 @@
+{
+  "_synthetic": true,
+  "campaign_id": "home_quote_checklist_q3",
+  "pins": [
+    {
+      "id": "pin_scope_v1",
+      "title": "Home Construction Quote Compare Karne Ka 5-Point Checklist",
+      "description": "Compare inclusions, material grade, labour scope and exclusions side by side before choosing a builder quote. Save this checklist for planning.",
+      "board": "Home Renovation Checklists",
+      "media_url": "https://cdn.example.com/pins/pin_scope_v1.png",
+      "link": "https://example.com/estimate",
+      "publish_date": "2026-07-01T20:00:00",
+      "keywords": ["home renovation checklist", "quotation comparison", "house budget planner"]
+    },
+    {
+      "id": "pin_hidden_v1",
+      "title": "Ghar Banane Se Pehle Ye 3 Hidden Costs Zaroor Check Karein",
+      "description": "Site cleanup, extra electrical points and finish upgrades often sit outside base estimates. Review all three before signing.",
+      "board": "House Budget Planning",
+      "media_url": "https://cdn.example.com/pins/pin_hidden_v1.png",
+      "link": "https://example.com/estimate",
+      "publish_date": "2026-07-09T20:00:00",
+      "keywords": ["house construction budget", "hidden building costs", "estimate planner"]
+    }
+  ]
+}

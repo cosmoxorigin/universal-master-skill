@@ -1,0 +1,63 @@
+{
+  "_synthetic": true,
+  "_note": "Fictional Brand Kit template. Never mix with real client records or embed credentials.",
+  "brand_id": "fictional-demo",
+  "display_name": "Example Studio",
+  "market": "IN",
+  "timezone": "Asia/Kolkata",
+  "currency": "INR",
+  "languages": ["hi", "en"],
+  "icp": {
+    "role": "homeowner",
+    "trigger": "comparing renovation quotations",
+    "primary_objection": "hidden exclusions in low quotes"
+  },
+  "offer": {
+    "name": "Scope Review Checklist",
+    "primary_cta": "Request an itemized estimate",
+    "approved_destinations": [
+      "https://example.com/estimate",
+      "https://example.com/enquire"
+    ]
+  },
+  "identity": {
+    "palette": {
+      "dominant": "#132B2B",
+      "surface": "#FAF4E7",
+      "accent": "#C85A32",
+      "muted": "#5C6B6A"
+    },
+    "typography": {
+      "latin_heading": "Inter",
+      "latin_body": "Inter",
+      "devanagari": "Noto Sans Devanagari",
+      "min_mobile_body_px": 28
+    },
+    "logo": {
+      "status": "missing_source_file",
+      "clear_space_ratio": 0.5,
+      "placements": ["top-left", "bottom-left"]
+    }
+  },
+  "voice": {
+    "register": "direct, practical, calm",
+    "hinglish_rules": "keep brand names and technical terms in English; preserve Devanagari matras and nukta",
+    "banned_claims": ["guaranteed ROI", "#1 in India", "100% cheapest"]
+  },
+  "claims_ledger": [
+    {
+      "id": "claim-001",
+      "statement": "Synthetic placeholder claim — replace with verified primary source.",
+      "source_url": "https://example.com/source",
+      "checked_on": "2026-06-30",
+      "review_due": "2026-12-30",
+      "status": "synthetic"
+    }
+  ],
+  "rights_cleared_assets": [],
+  "accounts": {
+    "instagram": { "handle": "@example_demo", "verified": false },
+    "linkedin": { "handle": "example-demo", "verified": false }
+  },
+  "permission_scope": "draft_only"
+}

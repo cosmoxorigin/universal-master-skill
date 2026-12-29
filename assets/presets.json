@@ -1,0 +1,75 @@
+{
+  "_note": "Provisional working canvas and safe-zone defaults. Verify current official platform specs before final paid/live delivery.",
+  "presets": {
+    "pinterest-pin": {
+      "channel": "pinterest",
+      "width": 1000,
+      "height": 1500,
+      "safe": [64, 80, 64, 140],
+      "aspect": "2:3"
+    },
+    "instagram-carousel": {
+      "channel": "instagram",
+      "width": 1080,
+      "height": 1350,
+      "safe": [72, 80, 72, 80],
+      "aspect": "4:5"
+    },
+    "instagram-square": {
+      "channel": "instagram",
+      "width": 1080,
+      "height": 1080,
+      "safe": [72, 72, 72, 72],
+      "aspect": "1:1"
+    },
+    "instagram-story": {
+      "channel": "instagram",
+      "width": 1080,
+      "height": 1920,
+      "safe": [72, 250, 72, 340],
+      "aspect": "9:16"
+    },
+    "instagram-reel": {
+      "channel": "instagram",
+      "width": 1080,
+      "height": 1920,
+      "safe": [72, 250, 140, 420],
+      "aspect": "9:16"
+    },
+    "linkedin-square": {
+      "channel": "linkedin",
+      "width": 1200,
+      "height": 1200,
+      "safe": [72, 72, 72, 72],
+      "aspect": "1:1"
+    },
+    "linkedin-portrait": {
+      "channel": "linkedin",
+      "width": 1080,
+      "height": 1350,
+      "safe": [72, 80, 72, 80],
+      "aspect": "4:5"
+    },
+    "facebook-feed": {
+      "channel": "facebook",
+      "width": 1080,
+      "height": 1350,
+      "safe": [72, 80, 72, 80],
+      "aspect": "4:5"
+    },
+    "facebook-landscape": {
+      "channel": "facebook",
+      "width": 1200,
+      "height": 630,
+      "safe": [64, 48, 64, 48],
+      "aspect": "1.91:1"
+    },
+    "youtube-thumbnail": {
+      "channel": "youtube",
+      "width": 1280,
+      "height": 720,
+      "safe": [64, 48, 120, 96],
+      "aspect": "16:9"
+    }
+  }
+}
