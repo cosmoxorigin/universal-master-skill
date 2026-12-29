@@ -20,7 +20,10 @@ def web(url):
         return False
 
 
-PLACEHOLDER_RE = re.compile(r"\[(?:insert|todo|your |placeholder)|\{\{[^}]+\}\}", re.I)
+PLACEHOLDER_RE = re.compile(
+    r"\[(?:insert|todo|your |placeholder|यहाँ\s*(?:लिखें|जोड़ें)|escribir|à\s*compléter|hier\s*einfügen|inserir|ここに入力|여기에\s*입력)|\{\{[^}]+\}\}",
+    re.I,
+)
 
 
 class Page(HTMLParser):
@@ -33,6 +36,7 @@ class Page(HTMLParser):
         self.missing_alt = self.empty_links = 0
         self.noindex = False
         self.visible_text = []
+        self.html_lang = None
 
     def handle_starttag(self, tag, attrs):
         if self.skip_tag:
@@ -41,6 +45,8 @@ class Page(HTMLParser):
             self.skip_tag = tag
             return
         a = {k: v or "" for k, v in attrs}
+        if tag == "html" and a.get("lang", "").strip():
+            self.html_lang = a["lang"].strip().lower()
         if tag in self.headings:
             self.active = tag
             self.headings[tag].append("")
@@ -104,6 +110,12 @@ def static_html(a, r):
         issues.append("images_without_alt:" + str(p.missing_alt))
     if p.empty_links:
         issues.append("placeholder_links:" + str(p.empty_links))
+    expected_lang = a.get("_expected_lang")
+    if p.html_lang and expected_lang:
+        obs_base = p.html_lang.split("-", 1)[0]
+        exp_base = "hi" if expected_lang == "hinglish" else expected_lang.split("-", 1)[0]
+        if obs_base != exp_base:
+            issues.append(f"check_html_lang_mismatch:{p.html_lang}!={expected_lang}")
     html_text = "\n".join(p.visible_text + p.descriptions)
     return next((t for t in p.headings["title"] if t.strip()), ""), html_text
 
@@ -196,6 +208,8 @@ def audit(data, today):
             safe = dict(a)
             if not web(a.get("url","")):
                 safe.pop("url",None)
+            if isinstance(data.get("language"),str) and data["language"].strip():
+                safe["_expected_lang"] = data["language"].strip().lower()
             parsed_title, html_text = static_html(safe,r)
             title = parsed_title or title
         elif channel == "website":

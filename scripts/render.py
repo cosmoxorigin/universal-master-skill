@@ -17,6 +17,8 @@ import textwrap
 import unicodedata
 
 
+from locales import detect_locale, get_locale
+
 PRESETS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "presets.json")
 DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
 INDIC_RE = re.compile(r"[\u0900-\u0D7F]")
@@ -146,21 +148,23 @@ def _render_svg(spec, palette, preset, brand_name):
     for key in ("items", "left_items", "right_items"):
         all_text_blobs.extend(_nfc(x) for x in spec.get(key, []))
     scripts = _detect_scripts(*all_text_blobs)
+    req_locale = spec.get("locale")
+    if req_locale:
+        loc_code, loc_cfg = get_locale(req_locale)
+    else:
+        loc_code = detect_locale(" ".join(t for t in all_text_blobs if t))
+        _, loc_cfg = get_locale(loc_code)
+    loc_labels = loc_cfg.get("labels", {})
     has_deva = "devanagari" in scripts
-    has_indic = has_deva or ("indic" in scripts)
-    is_rtl = "rtl" in scripts
-    has_cjk = "cjk" in scripts
+    has_indic = has_deva or ("indic" in scripts) or loc_cfg["script"] in ("devanagari", "indic")
+    is_rtl = ("rtl" in scripts) or loc_cfg["direction"] == "rtl"
+    has_cjk = ("cjk" in scripts) or loc_cfg["script"] == "cjk"
     needs_complex = has_indic or is_rtl or has_cjk
     direction = "rtl" if is_rtl else "ltr"
-    lh_mult = 1.38 if (has_indic or is_rtl) else (1.34 if has_cjk else 1.22)
-    if is_rtl:
-        font_family = "Noto Naskh Arabic, Noto Sans Arabic, Segoe UI, Tahoma, sans-serif"
-    elif has_indic:
-        font_family = "Noto Sans Devanagari, Noto Sans Bengali, Noto Sans Tamil, Noto Sans Telugu, Noto Sans Gujarati, Nirmala UI, Noto Sans, Inter, sans-serif"
-    elif has_cjk:
-        font_family = "Noto Sans CJK SC, Noto Sans CJK JP, Noto Sans CJK KR, Yu Gothic, Malgun Gothic, sans-serif"
-    else:
-        font_family = "Noto Sans, Inter, Segoe UI, sans-serif"
+    lh_mult = max(loc_cfg.get("line_height_mult", 1.22), 1.38 if (has_indic or is_rtl) else (1.34 if has_cjk else 1.22))
+    font_family = loc_cfg.get("font_stack", "Noto Sans, Inter, Segoe UI, sans-serif")
+    text_anchor = "end" if is_rtl else "start"
+    text_x = (inner_x + inner_w) if is_rtl else inner_x
 
     dir_attr = ' direction="rtl"' if is_rtl else ""
     elems = [
@@ -174,18 +178,22 @@ def _render_svg(spec, palette, preset, brand_name):
     # Eyebrow + optional slide counter
     if eyebrow:
         eb_size = max(22, int(round(w * 0.023)))
-        elems.append(_svg_text_block([eyebrow.upper()], inner_x, cy + eb_size, eb_size, eb_size * 1.2, acc, 700, font_family, extra=' letter-spacing="1.5"'))
+        eb_txt = eyebrow if (has_indic or is_rtl or has_cjk) else eyebrow.upper()
+        eb_x = (inner_x + int(inner_w * 0.28)) if is_rtl else inner_x
+        eb_tx = (inner_x + inner_w) if is_rtl else inner_x
+        eb_extra = "" if (has_indic or is_rtl or has_cjk) else ' letter-spacing="1.5"'
+        elems.append(_svg_text_block([eb_txt], eb_tx, cy + eb_size, eb_size, eb_size * 1.2, acc, 700, font_family, anchor=text_anchor, extra=eb_extra))
         blocks.append({
             "id": "eyebrow",
-            "box": [inner_x, cy, int(inner_w * 0.72), int(eb_size * 1.6)],
+            "box": [eb_x, cy, int(inner_w * 0.72), int(eb_size * 1.6)],
             "fg": acc,
             "bg": bg,
             "min_contrast": 3.0,
-            "intended_copy": eyebrow.upper(),
+            "intended_copy": eb_txt,
         })
     slide_badge = _nfc(spec.get("slide", ""))
     if template == "carousel-slide" and slide_badge:
-        bx = inner_x + inner_w - 110
+        bx = inner_x if is_rtl else (inner_x + inner_w - 110)
         elems.append(f'<rect x="{bx}" y="{cy}" width="110" height="44" rx="22" fill="{acc}"/>')
         elems.append(_svg_text_block([slide_badge], bx + 55, cy + 31, 24, 28, on_acc, 700, font_family, anchor="middle"))
         blocks.append({"id": "slide_badge", "box": [bx, cy, 110, 44], "fg": on_acc, "bg": acc, "min_contrast": 3.0, "intended_copy": slide_badge})
@@ -199,7 +207,7 @@ def _render_svg(spec, palette, preset, brand_name):
         hl_lines = _wrap(headline, hl_chars)[:4]
         hl_lh = hl_size * lh_mult
         hl_h = int(len(hl_lines) * hl_lh + 12)
-        elems.append(_svg_text_block(hl_lines, inner_x, cy + hl_size, hl_size, hl_lh, fg, 800, font_family))
+        elems.append(_svg_text_block(hl_lines, text_x, cy + hl_size, hl_size, hl_lh, fg, 800, font_family, anchor=text_anchor))
         blocks.append({"id": "headline", "box": [inner_x, cy, inner_w, hl_h], "fg": fg, "bg": bg, "intended_copy": " ".join(hl_lines)})
         cy += hl_h + 26
 
@@ -221,14 +229,15 @@ def _render_svg(spec, palette, preset, brand_name):
                 if iy + item_h > footer_y - 16:
                     break
                 elems.append(f'<rect x="{inner_x}" y="{iy}" width="{inner_w}" height="{item_h}" rx="18" fill="{card_bg}" stroke="{dom}" stroke-opacity="0.12" stroke-width="2"/>')
-                circle_cx = inner_x + 48
+                circle_cx = (inner_x + inner_w - 48) if is_rtl else (inner_x + 48)
                 circle_cy = iy + item_h // 2
                 elems.append(f'<circle cx="{circle_cx}" cy="{circle_cy}" r="22" fill="{acc}"/>')
                 elems.append(_svg_text_block([str(idx)], circle_cx, circle_cy + 8, 22, 24, on_acc, 700, font_family, anchor="middle"))
                 lines = _wrap(item, item_chars)[:2]
                 t_lh = item_font * lh_mult
                 start_y = iy + (item_h - (len(lines) - 1) * t_lh) / 2 + item_font * 0.34
-                elems.append(_svg_text_block(lines, inner_x + 88, round(start_y, 1), item_font, t_lh, card_fg, 600, font_family))
+                item_tx = (inner_x + inner_w - 88) if is_rtl else (inner_x + 88)
+                elems.append(_svg_text_block(lines, item_tx, round(start_y, 1), item_font, t_lh, card_fg, 600, font_family, anchor=text_anchor))
                 blocks.append({"id": f"item_{idx}", "box": [inner_x, iy, inner_w, item_h], "fg": card_fg, "bg": card_bg, "intended_copy": " ".join(lines)})
                 iy += item_h + gap
 
@@ -241,13 +250,15 @@ def _render_svg(spec, palette, preset, brand_name):
             ("right", "right_title", "right_items", acc),
         ):
             cx = inner_x if side == "left" else inner_x + col_w + col_gap
-            c_title = _nfc(spec.get(title_k, "Option A" if side == "left" else "Option B"))
+            fallback_lbl = loc_labels.get("left_title" if side == "left" else "right_title", "Option A" if side == "left" else "Option B")
+            c_title = _nfc(spec.get(title_k, fallback_lbl))
             c_items = [_nfc(x) for x in spec.get(items_k, [])]
             hdr_fg = _pick_on_color(hdr_bg)
             elems.append(f'<rect x="{cx}" y="{cy}" width="{col_w}" height="{col_h}" rx="20" fill="{card_bg}" stroke="{dom}" stroke-opacity="0.14" stroke-width="2"/>')
             elems.append(f'<rect x="{cx}" y="{cy}" width="{col_w}" height="68" rx="20" fill="{hdr_bg}"/>')
             elems.append(f'<rect x="{cx}" y="{cy + 40}" width="{col_w}" height="28" fill="{hdr_bg}"/>')
-            elems.append(_svg_text_block([c_title], cx + 28, cy + 44, 26, 30, hdr_fg, 700, font_family))
+            col_tx = (cx + col_w - 28) if is_rtl else (cx + 28)
+            elems.append(_svg_text_block([c_title], col_tx, cy + 44, 26, 30, hdr_fg, 700, font_family, anchor=text_anchor))
             blocks.append({"id": f"{side}_header", "box": [cx, cy, col_w, 68], "fg": hdr_fg, "bg": hdr_bg, "min_contrast": 3.0, "intended_copy": c_title})
             iy = cy + 98
             f_sz = max(22, min(28, int(col_w * 0.06)))
@@ -257,7 +268,7 @@ def _render_svg(spec, palette, preset, brand_name):
                     break
                 lines = _wrap(f"• {it}", chars)[:3]
                 l_lh = f_sz * lh_mult
-                elems.append(_svg_text_block(lines, cx + 24, iy + f_sz, f_sz, l_lh, card_fg, 500, font_family))
+                elems.append(_svg_text_block(lines, col_tx, iy + f_sz, f_sz, l_lh, card_fg, 500, font_family, anchor=text_anchor))
                 iy += int(len(lines) * l_lh + 22)
             blocks.append({"id": f"{side}_panel", "box": [cx, cy + 68, col_w, col_h - 68], "fg": card_fg, "bg": card_bg})
 
@@ -272,17 +283,21 @@ def _render_svg(spec, palette, preset, brand_name):
         max_q_lines = max(1, min(8, int((avail_h - 36) // q_lh)))
         q_lines = _wrap(f"“{quote_txt}”", q_chars)[:max_q_lines]
         bar_h = min(avail_h, int(len(q_lines) * q_lh + 28))
-        elems.append(f'<rect x="{inner_x}" y="{cy}" width="10" height="{bar_h}" rx="5" fill="{acc}"/>')
-        elems.append(_svg_text_block(q_lines, inner_x + 38, cy + q_size, q_size, q_lh, fg, 700, font_family))
-        blocks.append({"id": "quote", "box": [inner_x + 28, cy, inner_w - 28, bar_h], "fg": fg, "bg": bg, "intended_copy": " ".join(q_lines)})
+        bar_x = (inner_x + inner_w - 10) if is_rtl else inner_x
+        q_tx = (inner_x + inner_w - 38) if is_rtl else (inner_x + 38)
+        q_box_x = inner_x if is_rtl else (inner_x + 28)
+        elems.append(f'<rect x="{bar_x}" y="{cy}" width="10" height="{bar_h}" rx="5" fill="{acc}"/>')
+        elems.append(_svg_text_block(q_lines, q_tx, cy + q_size, q_size, q_lh, fg, 700, font_family, anchor=text_anchor))
+        blocks.append({"id": "quote", "box": [q_box_x, cy, inner_w - 28, bar_h], "fg": fg, "bg": bg, "intended_copy": " ".join(q_lines)})
         if attr_txt:
             ay = cy + bar_h + 24
-            elems.append(_svg_text_block([f"— {attr_txt}"], inner_x + 38, ay + 24, 24, 30, muted_fg, 600, font_family))
-            blocks.append({"id": "attribution", "box": [inner_x + 38, ay, inner_w - 38, 40], "fg": muted_fg, "bg": bg, "min_contrast": 4.5, "intended_copy": f"— {attr_txt}"})
+            elems.append(_svg_text_block([f"— {attr_txt}"], q_tx, ay + 24, 24, 30, muted_fg, 600, font_family, anchor=text_anchor))
+            blocks.append({"id": "attribution", "box": [q_box_x, ay, inner_w - 38, 40], "fg": muted_fg, "bg": bg, "min_contrast": 4.5, "intended_copy": f"— {attr_txt}"})
 
     else:  # carousel-slide
         body_txt = _nfc(spec.get("body", ""))
-        elems.append(f'<rect x="{inner_x}" y="{cy}" width="120" height="8" rx="4" fill="{acc}"/>')
+        rule_x = (inner_x + inner_w - 120) if is_rtl else inner_x
+        elems.append(f'<rect x="{rule_x}" y="{cy}" width="120" height="8" rx="4" fill="{acc}"/>')
         cy += 42
         avail_h = max(60, body_max_h - 42)
         b_size = min(max(22, int(round(w * 0.033))), max(22, int(avail_h / (lh_mult * 1.6))))
@@ -291,16 +306,17 @@ def _render_svg(spec, palette, preset, brand_name):
         max_b_lines = max(1, min(10, int((avail_h - 16) // b_lh)))
         b_lines = _wrap(body_txt, b_chars)[:max_b_lines]
         b_h = min(avail_h, int(len(b_lines) * b_lh + 16))
-        elems.append(_svg_text_block(b_lines, inner_x, cy + b_size, b_size, b_lh, fg, 500, font_family))
+        elems.append(_svg_text_block(b_lines, text_x, cy + b_size, b_size, b_lh, fg, 500, font_family, anchor=text_anchor))
         blocks.append({"id": "body", "box": [inner_x, cy, inner_w, b_h], "fg": fg, "bg": bg, "intended_copy": " ".join(b_lines)})
 
     # Footer pill + brand label
     elems.append(f'<line x1="{inner_x}" y1="{footer_y}" x2="{inner_x + inner_w}" y2="{footer_y}" stroke="{dom}" stroke-opacity="0.16" stroke-width="2"/>')
     if brand_label:
-        elems.append(_svg_text_block([brand_label], inner_x, footer_y + 52, 24, 28, muted_fg, 600, font_family))
+        bl_x = (inner_x + inner_w) if is_rtl else inner_x
+        elems.append(_svg_text_block([brand_label], bl_x, footer_y + 52, 24, 28, muted_fg, 600, font_family, anchor=text_anchor))
     if cta:
         cta_w = min(int(inner_w * 0.62), max(220, len(cta) * 16 + 56))
-        cta_x = inner_x + inner_w - cta_w
+        cta_x = inner_x if is_rtl else (inner_x + inner_w - cta_w)
         elems.append(f'<rect x="{cta_x}" y="{footer_y + 18}" width="{cta_w}" height="56" rx="28" fill="{dom}"/>')
         elems.append(_svg_text_block([cta], cta_x + cta_w // 2, footer_y + 54, 22, 26, on_dom, 700, font_family, anchor="middle"))
         blocks.append({"id": "cta", "box": [cta_x, footer_y + 18, cta_w, 56], "fg": on_dom, "bg": dom, "intended_copy": cta})
@@ -309,6 +325,7 @@ def _render_svg(spec, palette, preset, brand_name):
     svg = "\n".join(elems) + "\n"
     brief = {
         "brand": brand_name,
+        "locale": loc_code,
         "placement": spec.get("preset", template),
         "width": w,
         "height": h,
@@ -317,7 +334,7 @@ def _render_svg(spec, palette, preset, brand_name):
         "scripts": scripts,
         "blocks": blocks,
     }
-    return svg, brief, has_deva, needs_complex, scripts, direction
+    return svg, brief, has_deva, needs_complex, scripts, direction, loc_code
 
 
 def _find_browser():
@@ -429,7 +446,7 @@ def _rasterize_pillow(spec, palette, preset, brand_name, png_path, has_deva, nee
     return warnings
 
 
-def render(spec, out_prefix, brand_doc=None, preset_name=None, fmt="svg", engine="auto"):
+def render(spec, out_prefix, brand_doc=None, preset_name=None, fmt="svg", engine="auto", locale=None):
     p_name = preset_name or spec.get("preset", "instagram-carousel")
     preset = _load_preset(p_name)
     palette = dict(DEFAULT_PALETTE)
@@ -439,8 +456,10 @@ def render(spec, out_prefix, brand_doc=None, preset_name=None, fmt="svg", engine
         brand_name = brand_doc.get("display_name", brand_name)
     palette.update(spec.get("palette", {}))
     spec_copy = dict(spec, preset=p_name)
+    if locale:
+        spec_copy["locale"] = locale
 
-    svg, brief, has_deva, needs_complex, scripts, direction = _render_svg(spec_copy, palette, preset, brand_name)
+    svg, brief, has_deva, needs_complex, scripts, direction, loc_code = _render_svg(spec_copy, palette, preset, brand_name)
     out_abs = os.path.abspath(out_prefix)
     os.makedirs(os.path.dirname(out_abs), exist_ok=True)
     svg_path = out_abs + ".svg"
@@ -468,6 +487,7 @@ def render(spec, out_prefix, brand_doc=None, preset_name=None, fmt="svg", engine
         "ok": True,
         "template": spec.get("template", "checklist"),
         "preset": p_name,
+        "locale": loc_code,
         "width": preset["width"],
         "height": preset["height"],
         "contains_devanagari": has_deva,
@@ -483,6 +503,7 @@ def main():
     parser.add_argument("--spec", required=True, help="Card specification JSON path")
     parser.add_argument("--brand", help="Optional Brand Kit JSON path")
     parser.add_argument("--preset", help="Override preset name from assets/presets.json")
+    parser.add_argument("--locale", help="Override locale code (e.g. hi, hinglish, ur, ar, ta, es, ja)")
     parser.add_argument("--out-prefix", required=True, help="Output file prefix (writes .svg, .brief.json, optional .png)")
     parser.add_argument("--format", choices=("svg", "png", "both"), default="svg")
     parser.add_argument("--engine", choices=("auto", "pillow", "browser"), default="auto")
@@ -494,7 +515,7 @@ def main():
         if args.brand:
             with open(args.brand, encoding="utf-8-sig") as f:
                 brand_doc = json.load(f)
-        res = render(spec, args.out_prefix, brand_doc, args.preset, args.format, args.engine)
+        res = render(spec, args.out_prefix, brand_doc, args.preset, args.format, args.engine, args.locale)
         print(json.dumps(res, indent=2, ensure_ascii=False))
     except (OSError, ValueError, KeyError, RuntimeError, ImportError) as err:
         sys.exit("Render error: " + str(err))

@@ -12,6 +12,8 @@ from datetime import date, datetime, time, timedelta
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
+from locales import get_locale
+
 
 PII_PARAM_RE = re.compile(r"^(e[-_]?mail|phone|mobile|tel|name|first_name|last_name|token|secret|key|ssn|pan|aadhaar)$", re.I)
 DEFAULT_HOURS = {
@@ -75,7 +77,9 @@ def add_utm(url, source, medium, campaign, content, overwrite=False):
 def build_plan(story):
     brand_id = slug(story["brand_id"])
     campaign_id = slug(story["campaign_id"])
-    tz_name = story.get("timezone", "Asia/Kolkata")
+    lang_raw = story.get("language") or story.get("locale") or "en"
+    loc_code, loc_cfg = get_locale(lang_raw)
+    tz_name = story.get("timezone", loc_cfg["default_timezone"])
     tz = ZoneInfo(tz_name)
     start = date.fromisoformat(story["start_date"])
     horizon_days = int(story.get("days", 30))
@@ -130,6 +134,7 @@ def build_plan(story):
                 "idempotency_key": unique_key,
                 "brand_id": brand_id,
                 "campaign_id": campaign_id,
+                "language": loc_code,
                 "channel": ch,
                 "account": account,
                 "asset_id": asset_id,
@@ -159,6 +164,7 @@ def build_plan(story):
     return {
         "brand_id": brand_id,
         "campaign_id": campaign_id,
+        "language": loc_code,
         "timezone": tz_name,
         "window": {"start": start.isoformat(), "end": end_date.isoformat(), "days": horizon_days},
         "total_items": len(queue),
@@ -228,7 +234,7 @@ def export_webhook_payloads(queue_doc, dry_run=True, channels_filter=None):
 
 def write_csv(queue_items, path):
     fields = [
-        "idempotency_key", "scheduled_local", "timezone", "channel", "account",
+        "idempotency_key", "scheduled_local", "timezone", "language", "channel", "account",
         "asset_id", "version", "format", "hook", "copy", "cta", "board",
         "tracked_url", "media_url", "owner", "approval", "state", "external_id",
     ]

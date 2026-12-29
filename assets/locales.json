@@ -1,0 +1,379 @@
+{
+  "_note": "Built-in multilingual registry consumed by scripts/locales.py, render.py, campaign.py, content_qa.py and pinterest_csv.py. Extend safely by adding new ISO locale keys.",
+  "locales": {
+    "en": {
+      "name": "English",
+      "html_lang": "en",
+      "script": "latin",
+      "direction": "ltr",
+      "default_timezone": "UTC",
+      "default_currency": "USD",
+      "line_height_mult": 1.22,
+      "font_stack": "Noto Sans, Inter, Segoe UI, sans-serif",
+      "labels": {
+        "left_title": "Option A",
+        "right_title": "Option B",
+        "cta": "Save & Learn More",
+        "eyebrow": "Checklist"
+      },
+      "hooks": {
+        "checklist": "Before you sign off on {topic}, verify these {n} items",
+        "mistake": "The {n} items most buyers miss in {topic}",
+        "comparison": "Same headline price, different scope: {a} vs {b}",
+        "decision": "When {constraint} matters most, fix {b} before {a}"
+      }
+    },
+    "hi": {
+      "name": "Hindi",
+      "html_lang": "hi",
+      "script": "devanagari",
+      "direction": "ltr",
+      "default_timezone": "Asia/Kolkata",
+      "default_currency": "INR",
+      "line_height_mult": 1.38,
+      "font_stack": "Noto Sans Devanagari, Nirmala UI, Noto Sans, sans-serif",
+      "labels": {
+        "left_title": "विकल्प A",
+        "right_title": "विकल्प B",
+        "cta": "सेव करें और जानें",
+        "eyebrow": "चेकलिस्ट"
+      },
+      "hooks": {
+        "checklist": "{topic} फाइनल करने से पहले ये {n} बातें ज़रूर जाँचें",
+        "mistake": "{topic} में सबसे ज़्यादा खर्च यहाँ छूट जाता है",
+        "comparison": "{a} बनाम {b}: किस स्थिति में कौन सा सही है",
+        "decision": "अगर {constraint} महत्वपूर्ण है, तो पहले {b} ठीक करें"
+      }
+    },
+    "hinglish": {
+      "name": "Hinglish",
+      "html_lang": "hi-Latn",
+      "script": "latin",
+      "direction": "ltr",
+      "default_timezone": "Asia/Kolkata",
+      "default_currency": "INR",
+      "line_height_mult": 1.22,
+      "font_stack": "Noto Sans, Inter, Segoe UI, sans-serif",
+      "labels": {
+        "left_title": "Option A",
+        "right_title": "Option B",
+        "cta": "Save & Check Karein",
+        "eyebrow": "Checklist"
+      },
+      "hooks": {
+        "checklist": "{topic} finalize karne se pehle ye {n} cheezein check karein",
+        "mistake": "Sasta {topic} baad mein mehnga kyun padta hai?",
+        "comparison": "{a} vs {b}: asli difference scope mein hota hai",
+        "decision": "Agar {constraint} tight hai, to pehle {b} fix karo"
+      }
+    },
+    "mr": {
+      "name": "Marathi",
+      "html_lang": "mr",
+      "script": "devanagari",
+      "direction": "ltr",
+      "default_timezone": "Asia/Kolkata",
+      "default_currency": "INR",
+      "line_height_mult": 1.38,
+      "font_stack": "Noto Sans Devanagari, Nirmala UI, Noto Sans, sans-serif",
+      "labels": {
+        "left_title": "पर्याय A",
+        "right_title": "पर्याय B",
+        "cta": "सेव्ह करा",
+        "eyebrow": "चेकलिस्ट"
+      },
+      "hooks": {
+        "checklist": "{topic} अंतिम करण्यापूर्वी या {n} गोष्टी तपासा",
+        "mistake": "{topic} मध्ये बहुतेक वेळा सुटणाऱ्या {n} गोष्टी",
+        "comparison": "{a} विरुद्ध {b}: कोणता पर्याय योग्य?",
+        "decision": "{constraint} महत्त्वाचे असल्यास आधी {b} निवडा"
+      }
+    },
+    "bn": {
+      "name": "Bengali",
+      "html_lang": "bn",
+      "script": "indic",
+      "direction": "ltr",
+      "default_timezone": "Asia/Kolkata",
+      "default_currency": "INR",
+      "line_height_mult": 1.38,
+      "font_stack": "Noto Sans Bengali, Nirmala UI, Noto Sans, sans-serif",
+      "labels": {
+        "left_title": "বিকল্প A",
+        "right_title": "বিকল্প B",
+        "cta": "সেভ করুন",
+        "eyebrow": "চেকলিস্ট"
+      },
+      "hooks": {
+        "checklist": "{topic} চূড়ান্ত করার আগে এই {n}টি বিষয় যাচাই করুন",
+        "mistake": "{topic}-এ সবচেয়ে বেশি যে ভুল হয়",
+        "comparison": "{a} বনাম {b}: কোনটি আপনার জন্য সঠিক",
+        "decision": "{constraint} জরুরি হলে আগে {b} ঠিক করুন"
+      }
+    },
+    "ta": {
+      "name": "Tamil",
+      "html_lang": "ta",
+      "script": "indic",
+      "direction": "ltr",
+      "default_timezone": "Asia/Kolkata",
+      "default_currency": "INR",
+      "line_height_mult": 1.4,
+      "font_stack": "Noto Sans Tamil, Nirmala UI, Noto Sans, sans-serif",
+      "labels": {
+        "left_title": "விருப்பம் A",
+        "right_title": "விருப்பம் B",
+        "cta": "சேமிக்கவும்",
+        "eyebrow": "சரிபார்ப்பு"
+      },
+      "hooks": {
+        "checklist": "{topic} முடிவெடுக்கும் முன் இந்த {n} விஷயங்களைச் சரிபார்க்கவும்",
+        "mistake": "{topic} இல் பலர் தவறவிடும் முக்கிய அம்சங்கள்",
+        "comparison": "{a} மற்றும் {b}: எது சரியானது",
+        "decision": "{constraint} முக்கியமானால் முதலில் {b} ஐ சரிசெய்யவும்"
+      }
+    },
+    "te": {
+      "name": "Telugu",
+      "html_lang": "te",
+      "script": "indic",
+      "direction": "ltr",
+      "default_timezone": "Asia/Kolkata",
+      "default_currency": "INR",
+      "line_height_mult": 1.4,
+      "font_stack": "Noto Sans Telugu, Nirmala UI, Noto Sans, sans-serif",
+      "labels": {
+        "left_title": "ఎంపిక A",
+        "right_title": "ఎంపిక B",
+        "cta": "సేవ్ చేయండి",
+        "eyebrow": "చెక్‌లిస్ట్"
+      },
+      "hooks": {
+        "checklist": "{topic} ఖరారు చేసే ముందు ఈ {n} అంశాలను తనిఖీ చేయండి",
+        "mistake": "{topic} లో తరచుగా జరిగే పొరపాట్లు",
+        "comparison": "{a} vs {b}: ఏది సరైనది",
+        "decision": "{constraint} ముఖ్యమైతే ముందుగా {b} సరిదిద్దండి"
+      }
+    },
+    "gu": {
+      "name": "Gujarati",
+      "html_lang": "gu",
+      "script": "indic",
+      "direction": "ltr",
+      "default_timezone": "Asia/Kolkata",
+      "default_currency": "INR",
+      "line_height_mult": 1.38,
+      "font_stack": "Noto Sans Gujarati, Nirmala UI, Noto Sans, sans-serif",
+      "labels": {
+        "left_title": "વિકલ્પ A",
+        "right_title": "વિકલ્પ B",
+        "cta": "સેવ કરો",
+        "eyebrow": "ચેકલિસ્ટ"
+      },
+      "hooks": {
+        "checklist": "{topic} નક્કી કરતા પહેલા આ {n} બાબતો ચકાસો",
+        "mistake": "{topic} માં મોટાભાગે છૂટી જતા ખર્ચ",
+        "comparison": "{a} વિરુદ્ધ {b}: કયું યોગ્ય છે",
+        "decision": "{constraint} મહત્વનું હોય તો પહેલા {b} સુધારો"
+      }
+    },
+    "pa": {
+      "name": "Punjabi",
+      "html_lang": "pa",
+      "script": "indic",
+      "direction": "ltr",
+      "default_timezone": "Asia/Kolkata",
+      "default_currency": "INR",
+      "line_height_mult": 1.38,
+      "font_stack": "Noto Sans Gurmukhi, Nirmala UI, Noto Sans, sans-serif",
+      "labels": {
+        "left_title": "ਵਿਕਲਪ A",
+        "right_title": "ਵਿਕਲਪ B",
+        "cta": "ਸੇਵ ਕਰੋ",
+        "eyebrow": "ਚੈੱਕਲਿਸਟ"
+      },
+      "hooks": {
+        "checklist": "{topic} ਫਾਈਨਲ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਇਹ {n} ਗੱਲਾਂ ਜਾਂਚੋ",
+        "mistake": "{topic} ਵਿੱਚ ਅਕਸਰ ਛੁੱਟਣ ਵਾਲੇ ਖਰਚੇ",
+        "comparison": "{a} ਬਨਾਮ {b}: ਕਿਹੜਾ ਸਹੀ ਹੈ",
+        "decision": "{constraint} ਜ਼ਰੂਰੀ ਹੋਵੇ ਤਾਂ ਪਹਿਲਾਂ {b} ਠੀਕ ਕਰੋ"
+      }
+    },
+    "ur": {
+      "name": "Urdu",
+      "html_lang": "ur",
+      "script": "rtl",
+      "direction": "rtl",
+      "default_timezone": "Asia/Kolkata",
+      "default_currency": "INR",
+      "line_height_mult": 1.42,
+      "font_stack": "Noto Nastaliq Urdu, Noto Naskh Arabic, Noto Sans Arabic, Segoe UI, sans-serif",
+      "labels": {
+        "left_title": "آپشن A",
+        "right_title": "آپشن B",
+        "cta": "محفوظ کریں",
+        "eyebrow": "چیک لسٹ"
+      },
+      "hooks": {
+        "checklist": "{topic} حتمی کرنے سے پہلے یہ {n} نکات ضرور چیک کریں",
+        "mistake": "{topic} میں اکثر نظرانداز ہونے والے اخراجات",
+        "comparison": "{a} بمقابلہ {b}: کون سا بہتر ہے",
+        "decision": "اگر {constraint} اہم ہے تو پہلے {b} درست کریں"
+      }
+    },
+    "ar": {
+      "name": "Arabic",
+      "html_lang": "ar",
+      "script": "rtl",
+      "direction": "rtl",
+      "default_timezone": "Asia/Riyadh",
+      "default_currency": "SAR",
+      "line_height_mult": 1.4,
+      "font_stack": "Noto Naskh Arabic, Noto Sans Arabic, Segoe UI, sans-serif",
+      "labels": {
+        "left_title": "الخيار أ",
+        "right_title": "الخيار ب",
+        "cta": "احفظ واعرف أكثر",
+        "eyebrow": "قائمة تحقق"
+      },
+      "hooks": {
+        "checklist": "قبل اعتماد {topic} تحقق من هذه {n} نقاط",
+        "mistake": "أكثر {n} بنود يتم تجاهلها في {topic}",
+        "comparison": "{a} مقابل {b}: أيهما أنسب لك",
+        "decision": "عندما يكون {constraint} الأهم ابدأ بـ {b}"
+      }
+    },
+    "es": {
+      "name": "Spanish",
+      "html_lang": "es",
+      "script": "latin",
+      "direction": "ltr",
+      "default_timezone": "Europe/Madrid",
+      "default_currency": "EUR",
+      "line_height_mult": 1.24,
+      "font_stack": "Noto Sans, Inter, Segoe UI, sans-serif",
+      "labels": {
+        "left_title": "Opción A",
+        "right_title": "Opción B",
+        "cta": "Guardar y ver más",
+        "eyebrow": "Lista de control"
+      },
+      "hooks": {
+        "checklist": "Antes de aprobar {topic}, verifica estos {n} puntos",
+        "mistake": "Los {n} errores más comunes en {topic}",
+        "comparison": "Mismo precio inicial, distinto alcance: {a} vs {b}",
+        "decision": "Si {constraint} es clave, corrige {b} antes que {a}"
+      }
+    },
+    "fr": {
+      "name": "French",
+      "html_lang": "fr",
+      "script": "latin",
+      "direction": "ltr",
+      "default_timezone": "Europe/Paris",
+      "default_currency": "EUR",
+      "line_height_mult": 1.24,
+      "font_stack": "Noto Sans, Inter, Segoe UI, sans-serif",
+      "labels": {
+        "left_title": "Option A",
+        "right_title": "Option B",
+        "cta": "Enregistrer",
+        "eyebrow": "Checklist"
+      },
+      "hooks": {
+        "checklist": "Avant de valider {topic}, vérifiez ces {n} points",
+        "mistake": "Les {n} oublis fréquents dans {topic}",
+        "comparison": "Même prix affiché, périmètre différent : {a} vs {b}",
+        "decision": "Si {constraint} prime, réglez {b} avant {a}"
+      }
+    },
+    "de": {
+      "name": "German",
+      "html_lang": "de",
+      "script": "latin",
+      "direction": "ltr",
+      "default_timezone": "Europe/Berlin",
+      "default_currency": "EUR",
+      "line_height_mult": 1.24,
+      "font_stack": "Noto Sans, Inter, Segoe UI, sans-serif",
+      "labels": {
+        "left_title": "Option A",
+        "right_title": "Option B",
+        "cta": "Speichern & mehr",
+        "eyebrow": "Checkliste"
+      },
+      "hooks": {
+        "checklist": "Vor der Freigabe von {topic} diese {n} Punkte prüfen",
+        "mistake": "Die {n} häufigsten Lücken bei {topic}",
+        "comparison": "Gleicher Preis, anderer Umfang: {a} vs {b}",
+        "decision": "Wenn {constraint} zählt, zuerst {b} lösen"
+      }
+    },
+    "pt": {
+      "name": "Portuguese",
+      "html_lang": "pt",
+      "script": "latin",
+      "direction": "ltr",
+      "default_timezone": "America/Sao_Paulo",
+      "default_currency": "BRL",
+      "line_height_mult": 1.24,
+      "font_stack": "Noto Sans, Inter, Segoe UI, sans-serif",
+      "labels": {
+        "left_title": "Opção A",
+        "right_title": "Opção B",
+        "cta": "Salvar e ver mais",
+        "eyebrow": "Checklist"
+      },
+      "hooks": {
+        "checklist": "Antes de fechar {topic}, confira estes {n} itens",
+        "mistake": "Os {n} custos ocultos mais comuns em {topic}",
+        "comparison": "Mesmo preço inicial, escopo diferente: {a} vs {b}",
+        "decision": "Quando {constraint} importa mais, ajuste {b} primeiro"
+      }
+    },
+    "ja": {
+      "name": "Japanese",
+      "html_lang": "ja",
+      "script": "cjk",
+      "direction": "ltr",
+      "default_timezone": "Asia/Tokyo",
+      "default_currency": "JPY",
+      "line_height_mult": 1.34,
+      "font_stack": "Noto Sans CJK JP, Yu Gothic, Meiryo, sans-serif",
+      "labels": {
+        "left_title": "案A",
+        "right_title": "案B",
+        "cta": "保存して確認",
+        "eyebrow": "チェックリスト"
+      },
+      "hooks": {
+        "checklist": "{topic}を決める前に確認すべき{n}項目",
+        "mistake": "{topic}で見落としやすい{n}つのポイント",
+        "comparison": "{a} vs {b}：価格だけでなく範囲を比較",
+        "decision": "{constraint}が最優先なら{b}から改善"
+      }
+    },
+    "ko": {
+      "name": "Korean",
+      "html_lang": "ko",
+      "script": "cjk",
+      "direction": "ltr",
+      "default_timezone": "Asia/Seoul",
+      "default_currency": "KRW",
+      "line_height_mult": 1.34,
+      "font_stack": "Noto Sans CJK KR, Malgun Gothic, sans-serif",
+      "labels": {
+        "left_title": "옵션 A",
+        "right_title": "옵션 B",
+        "cta": "저장하고 보기",
+        "eyebrow": "체크리스트"
+      },
+      "hooks": {
+        "checklist": "{topic} 결정 전 반드시 확인할 {n}가지",
+        "mistake": "{topic}에서 자주 놓치는 {n}가지 항목",
+        "comparison": "{a} vs {b}: 가격보다 범위 비교가 먼저입니다",
+        "decision": "{constraint}가 중요하다면 {b}부터 해결하세요"
+      }
+    }
+  }
+}

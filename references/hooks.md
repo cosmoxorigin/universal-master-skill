@@ -33,3 +33,6 @@ Use one verified buyer problem per asset and pick the hook that matches the plat
 When `recycle.py` flags a winning angle, change **both**:
 1. The **hook pattern** (e.g., Checklist → Hidden-cost → Comparison), AND
 2. The **visual template** (`checklist` → `comparison` → `quote`/`carousel-slide`) — never repost the exact same creative and title twice on the same board or feed.
+
+## Built-in localized hook templates (17 locales)
+Run `python3 -B scripts/locales.py list` or `python3 -B scripts/locales.py info <code>` (`en`, `hi`, `hinglish`, `mr`, `bn`, `ta`, `te`, `gu`, `pa`, `ur`, `ar`, `es`, `fr`, `de`, `pt`, `ja`, `ko`) backed by [locales.json](../assets/locales.json) for ready-to-adapt `checklist`, `mistake`, `comparison` and `decision` hooks plus localized labels, fonts, direction, timezone and currency defaults.

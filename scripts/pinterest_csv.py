@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from collections import defaultdict
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
@@ -72,18 +73,18 @@ def build_pinterest_csv(batch, boards_doc=None, campaign_id=None, min_days_same_
 
     for i, pin in enumerate(pins, 1):
         pid = pin.get("id", f"pin_{i}")
-        title = str(pin.get("title", "")).strip()
-        desc = str(pin.get("description", "")).strip()
-        board = str(pin.get("board", "")).strip()
+        title = unicodedata.normalize("NFC", str(pin.get("title", "")).strip())
+        desc = unicodedata.normalize("NFC", str(pin.get("description", "")).strip())
+        board = unicodedata.normalize("NFC", str(pin.get("board", "")).strip())
         media_url = str(pin.get("media_url", "")).strip()
         thumb = str(pin.get("thumbnail", "")).strip()
         link = str(pin.get("link", "")).strip()
         pub_raw = str(pin.get("publish_date", "")).strip()
         kws = pin.get("keywords", [])
         if isinstance(kws, list):
-            kw_str = ", ".join(str(k).strip() for k in kws if str(k).strip())
+            kw_str = ", ".join(unicodedata.normalize("NFC", str(k).strip()) for k in kws if str(k).strip())
         elif isinstance(kws, str):
-            kw_str = kws.strip()
+            kw_str = unicodedata.normalize("NFC", kws.strip())
         else:
             raise ValueError(f"{pid}: keywords must be a list or comma-separated string")
 
@@ -153,9 +154,10 @@ def build_pinterest_csv(batch, boards_doc=None, campaign_id=None, min_days_same_
     }
 
 
-def write_csv(rows, path):
+def write_csv(rows, path, bom=False):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="") as f:
+    enc = "utf-8-sig" if bom else "utf-8"
+    with open(path, "w", encoding=enc, newline="") as f:
         writer = csv.DictWriter(f, fieldnames=HEADERS)
         writer.writeheader()
         for r in rows:
@@ -169,6 +171,7 @@ def main():
     parser.add_argument("--campaign", help="Optional campaign_id for auto-UTM tagging")
     parser.add_argument("--min-days-same-url", type=int, default=7)
     parser.add_argument("--allow-draft-urls", action="store_true")
+    parser.add_argument("--bom", action="store_true", help="Write UTF-8-BOM CSV for Excel compatibility with Indic/RTL/CJK")
     parser.add_argument("--csv-out", help="Write Pinterest bulk-upload CSV to this path")
     args = parser.parse_args()
 
@@ -181,7 +184,7 @@ def main():
                 boards_doc = json.load(f)
         res = build_pinterest_csv(batch, boards_doc, args.campaign, args.min_days_same_url, args.allow_draft_urls)
         if args.csv_out and res["ok"]:
-            write_csv(res["rows"], args.csv_out)
+            write_csv(res["rows"], args.csv_out, bom=args.bom)
             res["csv_written"] = args.csv_out
         print(json.dumps({k: v for k, v in res.items() if k != "rows"}, indent=2, ensure_ascii=False))
         if not res["ok"]:

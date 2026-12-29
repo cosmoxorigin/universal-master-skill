@@ -3,7 +3,7 @@
 Match the user's language and market natively — localize idioms, currency, dates, units, search intent and visual direction rather than doing word-for-word translation. Keep one separate Brand Kit and campaign slice per `(brand, market, language)` so data never mixes across locales.
 
 ## Supported script classes & rendering behavior
-`scripts/render.py` automatically normalizes text to Unicode **NFC**, detects script family, sets `lang` / `direction` / font stacks, and routes complex scripts to headless browser rasterization when Pillow lacks `raqm`/HarfBuzz:
+`scripts/render.py` automatically normalizes text to Unicode **NFC**, pulls fonts/direction/labels from [locales.json](../assets/locales.json) via [locales.py](../scripts/locales.py) (17 built-in locales: `en`, `hi`, `hinglish`, `mr`, `bn`, `ta`, `te`, `gu`, `pa`, `ur`, `ar`, `es`, `fr`, `de`, `pt`, `ja`, `ko`), flips RTL SVG alignment/badges (`text-anchor="end"`), and routes complex scripts to headless browser rasterization when Pillow lacks `raqm`/HarfBuzz. `content_qa.py` also flags localized unresolved placeholders (`[यहाँ लिखें]`, `[escribir aquí]`, `[hier einfügen]`, etc.) and `<html lang>` mismatches.
 
 | Script family | Examples | Direction | Font stack priority | Line-height multiplier |
 |---|---|---|---|---|

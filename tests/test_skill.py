@@ -20,6 +20,7 @@ import content_qa
 import experiment
 import growth
 import ingest
+import locales as loc_mod
 import pinterest_csv
 import recycle
 import render
@@ -436,6 +437,72 @@ class TestRender(unittest.TestCase):
                 with open(res["outputs"]["brief"], encoding="utf-8") as f:
                     brief = json.load(f)
                 self.assertEqual(check.inspect_layout(brief)["flags"], [])
+
+
+class TestMultilingual(unittest.TestCase):
+    def test_locale_registry_and_detection(self):
+        locs = loc_mod.load_locales()
+        self.assertGreaterEqual(len(locs), 17)
+        self.assertEqual(loc_mod.detect_locale("घर का बजट देखें"), "hi")
+        self.assertEqual(loc_mod.detect_locale("2 quotes compare karne ka checklist banao"), "hinglish")
+        self.assertEqual(loc_mod.detect_locale("پہلے مکمل دائرہ کار دیکھیں"), "ur")
+        self.assertEqual(loc_mod.detect_locale("تحقق من هذه النقاط قبل الاعتماد"), "ar")
+        self.assertEqual(loc_mod.detect_locale("பட்ஜெட் சரிபார்ப்பு"), "ta")
+        self.assertEqual(loc_mod.detect_locale("চেকলিস্ট যাচাই করুন"), "bn")
+        self.assertEqual(loc_mod.detect_locale("결정 전 반드시 확인"), "ko")
+        self.assertEqual(loc_mod.detect_locale("価格ではなく範囲を比較"), "ja")
+        self.assertEqual(loc_mod.detect_locale("Compare scope before price"), "en")
+
+    def test_render_rtl_layout_flip_and_localized_labels(self):
+        with tempfile.TemporaryDirectory() as td:
+            res = render.render(
+                {"template": "checklist", "preset": "instagram-square",
+                 "eyebrow": "چیک لسٹ", "headline": "مکمل دائرہ کار", "items": ["پہلا نکتہ", "دوسرا نکتہ"], "cta": "محفوظ کریں"},
+                os.path.join(td, "ur_cl"), fmt="svg", locale="ur"
+            )
+            self.assertEqual(res["locale"], "ur")
+            self.assertEqual(res["direction"], "rtl")
+            with open(res["outputs"]["svg"], encoding="utf-8") as f:
+                svg = f.read()
+            self.assertIn('direction="rtl"', svg)
+            self.assertIn('text-anchor="end"', svg)
+            with open(res["outputs"]["brief"], encoding="utf-8") as f:
+                brief = json.load(f)
+            self.assertEqual(check.inspect_layout(brief)["flags"], [])
+
+            # Comparison template falls back to localized labels ("Opción A/B") for Spanish
+            res_es = render.render(
+                {"template": "comparison", "preset": "linkedin-square", "headline": "Alcance vs Precio",
+                 "left_items": ["Sin limpieza"], "right_items": ["Todo incluido"]},
+                os.path.join(td, "es_cmp"), fmt="svg", locale="es"
+            )
+            with open(res_es["outputs"]["svg"], encoding="utf-8") as f:
+                svg_es = f.read()
+            self.assertIn("Opción A", svg_es)
+            self.assertIn("Opción B", svg_es)
+
+    def test_campaign_defaults_timezone_from_locale(self):
+        plan = campaign.build_plan({
+            "brand_id": "b", "campaign_id": "c_jp", "language": "ja",
+            "start_date": "2026-07-01", "days": 5, "destination_url": "https://example.com/jp",
+            "channels": [{"channel": "x", "max_posts": 1, "angles": [{"id": "a1", "hook": "範囲を比較"}]}],
+        })
+        self.assertEqual(plan["timezone"], "Asia/Tokyo")
+        self.assertEqual(plan["language"], "ja")
+        self.assertIn("+09:00", plan["queue"][0]["scheduled_local"])
+
+    def test_content_qa_localized_placeholders_and_html_lang(self):
+        out = content_qa.audit({
+            "language": "hi",
+            "assets": [
+                {"id": "hi1", "channel": "website", "url": "https://example.com/hi", "html": "<html lang='en'><title>घर</title><meta name='description' content='[यहाँ लिखें]'><h1>बजट</h1><link rel='canonical' href='https://example.com/hi'>"},
+                {"id": "de1", "channel": "website", "copy": "Bitte [hier einfügen] vor dem Start"},
+            ],
+        }, date(2026, 6, 30))
+        by_id = {x["id"]: x for x in out}
+        self.assertIn("unresolved_copy_placeholder", by_id["hi1"]["blockers"])
+        self.assertTrue(any(r.startswith("check_html_lang_mismatch:") for r in by_id["hi1"]["review"]))
+        self.assertIn("unresolved_copy_placeholder", by_id["de1"]["blockers"])
 
 
 class TestRecycle(unittest.TestCase):
