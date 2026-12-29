@@ -1,6 +1,8 @@
 # Universal Master Skill
 
-Modular cross-platform marketing, graphics, SEO, GEO/AEO (AI search), analytics, Pinterest bulk CSV, A/B experimentation, and automation skill for AI agents — with built-in **Hindi, Hinglish, and English** support.
+**Language:** **English** | [हिंदी](README.hi.md) | [Hinglish](README.hinglish.md)
+
+Modular cross-platform marketing, graphics, SEO, GEO/AEO (AI search), analytics, Pinterest bulk CSV, A/B experimentation, and automation skill for AI agents — with built-in **multilingual support** (English, Hindi, Hinglish, Indic scripts, RTL Arabic/Urdu, and global languages).
 
 > **Latest Package:** Download ready-to-import `universal-master.skill` from the [v1.0.0 Release](https://github.com/cosmoxorigin/universal-master-skill/releases/tag/v1.0.0).
 

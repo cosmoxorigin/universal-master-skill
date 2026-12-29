@@ -417,6 +417,26 @@ class TestRender(unittest.TestCase):
             rc = run_script("check.py", ["--brief", res["outputs"]["brief"], "--preset", "pinterest-pin", "--pixel-contrast", res["outputs"]["png"]])
             self.assertEqual(rc.returncode, 0, rc.stderr)
 
+    def test_multilingual_scripts_indic_rtl_cjk(self):
+        cases = [
+            ("indic", "ltr", {"template": "quote", "preset": "instagram-square", "quote": "பட்ஜெட் ஒப்பீடு முக்கியம்", "attribution": "தமிழ்"}),
+            ("rtl", "rtl", {"template": "quote", "preset": "instagram-square", "quote": "پہلے مکمل دائرہ کار کا موازنہ کریں", "attribution": "اردو"}),
+            ("cjk", "ltr", {"template": "quote", "preset": "instagram-square", "quote": "価格だけでなく範囲を比較しましょう", "attribution": "ガイド"}),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            for expected_script, expected_dir, sp in cases:
+                res = render.render(sp, os.path.join(td, expected_script), fmt="svg")
+                self.assertIn(expected_script, res["scripts_detected"])
+                self.assertEqual(res["direction"], expected_dir)
+                with open(res["outputs"]["svg"], encoding="utf-8") as f:
+                    svg_text = f.read()
+                ET.fromstring(svg_text)
+                if expected_dir == "rtl":
+                    self.assertIn('direction="rtl"', svg_text)
+                with open(res["outputs"]["brief"], encoding="utf-8") as f:
+                    brief = json.load(f)
+                self.assertEqual(check.inspect_layout(brief)["flags"], [])
+
 
 class TestRecycle(unittest.TestCase):
     def test_recycle_winners_remediation_and_trends(self):

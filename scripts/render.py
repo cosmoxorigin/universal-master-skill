@@ -19,6 +19,9 @@ import unicodedata
 
 PRESETS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "presets.json")
 DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
+INDIC_RE = re.compile(r"[\u0900-\u0D7F]")
+RTL_RE = re.compile(r"[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]")
+CJK_RE = re.compile(r"[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]")
 DEFAULT_PALETTE = {
     "dominant": "#132B2B",
     "surface": "#FAF4E7",
@@ -29,6 +32,22 @@ DEFAULT_PALETTE = {
 
 def _nfc(text):
     return unicodedata.normalize("NFC", str(text))
+
+
+def _detect_scripts(*texts):
+    joined = " ".join(t for t in texts if t)
+    found = []
+    if DEVANAGARI_RE.search(joined):
+        found.append("devanagari")
+    if INDIC_RE.search(joined) and "devanagari" not in found:
+        found.append("indic")
+    if RTL_RE.search(joined):
+        found.append("rtl")
+    if CJK_RE.search(joined):
+        found.append("cjk")
+    if not found:
+        found.append("latin")
+    return found
 
 
 def _has_devanagari(*texts):
@@ -126,12 +145,26 @@ def _render_svg(spec, palette, preset, brand_name):
     all_text_blobs = [eyebrow, headline, cta, brand_label, _nfc(spec.get("body", "")), _nfc(spec.get("quote", ""))]
     for key in ("items", "left_items", "right_items"):
         all_text_blobs.extend(_nfc(x) for x in spec.get(key, []))
-    has_deva = _has_devanagari(*all_text_blobs)
-    lh_mult = 1.38 if has_deva else 1.22
-    font_family = "Noto Sans Devanagari, Nirmala UI, Noto Sans, Inter, sans-serif"
+    scripts = _detect_scripts(*all_text_blobs)
+    has_deva = "devanagari" in scripts
+    has_indic = has_deva or ("indic" in scripts)
+    is_rtl = "rtl" in scripts
+    has_cjk = "cjk" in scripts
+    needs_complex = has_indic or is_rtl or has_cjk
+    direction = "rtl" if is_rtl else "ltr"
+    lh_mult = 1.38 if (has_indic or is_rtl) else (1.34 if has_cjk else 1.22)
+    if is_rtl:
+        font_family = "Noto Naskh Arabic, Noto Sans Arabic, Segoe UI, Tahoma, sans-serif"
+    elif has_indic:
+        font_family = "Noto Sans Devanagari, Noto Sans Bengali, Noto Sans Tamil, Noto Sans Telugu, Noto Sans Gujarati, Nirmala UI, Noto Sans, Inter, sans-serif"
+    elif has_cjk:
+        font_family = "Noto Sans CJK SC, Noto Sans CJK JP, Noto Sans CJK KR, Yu Gothic, Malgun Gothic, sans-serif"
+    else:
+        font_family = "Noto Sans, Inter, Segoe UI, sans-serif"
 
+    dir_attr = ' direction="rtl"' if is_rtl else ""
     elems = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}"{dir_attr}>',
         f'<rect width="{w}" height="{h}" fill="{bg}"/>',
         f'<rect x="0" y="0" width="{w}" height="14" fill="{acc}"/>',
     ]
@@ -280,9 +313,11 @@ def _render_svg(spec, palette, preset, brand_name):
         "width": w,
         "height": h,
         "safe": [left, top, right, bottom],
+        "direction": direction,
+        "scripts": scripts,
         "blocks": blocks,
     }
-    return svg, brief, has_deva
+    return svg, brief, has_deva, needs_complex, scripts, direction
 
 
 def _find_browser():
@@ -341,9 +376,11 @@ def _rasterize_browser(svg_path, png_path, width, height):
         shutil.rmtree(profile_dir, ignore_errors=True)
 
 
-def _rasterize_pillow(spec, palette, preset, brand_name, png_path, has_deva):
+def _rasterize_pillow(spec, palette, preset, brand_name, png_path, has_deva, needs_complex=False):
     from PIL import Image, ImageDraw, ImageFont, features
     warnings = []
+    if needs_complex and not features.check("raqm"):
+        warnings.append("complex_script_shaping_unavailable_in_pillow_use_svg_or_browser")
     if has_deva and not features.check("raqm"):
         warnings.append("devanagari_shaping_unavailable_in_pillow_use_svg_or_browser")
     w, h = preset["width"], preset["height"]
@@ -403,7 +440,7 @@ def render(spec, out_prefix, brand_doc=None, preset_name=None, fmt="svg", engine
     palette.update(spec.get("palette", {}))
     spec_copy = dict(spec, preset=p_name)
 
-    svg, brief, has_deva = _render_svg(spec_copy, palette, preset, brand_name)
+    svg, brief, has_deva, needs_complex, scripts, direction = _render_svg(spec_copy, palette, preset, brand_name)
     out_abs = os.path.abspath(out_prefix)
     os.makedirs(os.path.dirname(out_abs), exist_ok=True)
     svg_path = out_abs + ".svg"
@@ -419,11 +456,11 @@ def render(spec, out_prefix, brand_doc=None, preset_name=None, fmt="svg", engine
         png_path = out_abs + ".png"
         chosen = engine
         if chosen == "auto":
-            chosen = "browser" if (has_deva and _find_browser()) else "pillow"
+            chosen = "browser" if (needs_complex and _find_browser()) else "pillow"
         if chosen == "browser":
             _rasterize_browser(svg_path, png_path, preset["width"], preset["height"])
         else:
-            warnings.extend(_rasterize_pillow(spec_copy, palette, preset, brand_name, png_path, has_deva))
+            warnings.extend(_rasterize_pillow(spec_copy, palette, preset, brand_name, png_path, has_deva, needs_complex))
         outputs["png"] = png_path
         outputs["png_engine"] = chosen
 
@@ -434,6 +471,8 @@ def render(spec, out_prefix, brand_doc=None, preset_name=None, fmt="svg", engine
         "width": preset["width"],
         "height": preset["height"],
         "contains_devanagari": has_deva,
+        "scripts_detected": scripts,
+        "direction": direction,
         "outputs": outputs,
         "warnings": warnings,
     }
