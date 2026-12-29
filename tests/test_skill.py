@@ -420,7 +420,8 @@ class TestRender(unittest.TestCase):
             self.assertTrue(os.path.isfile(res["outputs"]["svg"]))
             self.assertTrue(os.path.isfile(res["outputs"]["png"]))
             # Browser engine produces crisp Hindi PNG; Pillow warns if raqm absent
-            if res["outputs"]["png_engine"] == "pillow":
+            from PIL import features as pil_features
+            if res["outputs"]["png_engine"] == "pillow" and not pil_features.check("raqm"):
                 self.assertTrue(any("devanagari" in w for w in res["warnings"]))
             rc = run_script("check.py", ["--brief", res["outputs"]["brief"], "--preset", "pinterest-pin", "--pixel-contrast", res["outputs"]["png"]])
             self.assertEqual(rc.returncode, 0, rc.stderr)

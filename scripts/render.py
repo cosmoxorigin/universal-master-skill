@@ -384,6 +384,8 @@ def _rasterize_browser(svg_path, png_path, width, height):
             f"--screenshot={os.path.abspath(png_path)}",
             file_url,
         ]
+        if os.name != "nt":
+            cmd.insert(1, "--no-sandbox")
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=45)
         except subprocess.TimeoutExpired as exc:
@@ -480,7 +482,14 @@ def render(spec, out_prefix, brand_doc=None, preset_name=None, fmt="svg", engine
         if chosen == "auto":
             chosen = "browser" if (needs_complex and _find_browser()) else "pillow"
         if chosen == "browser":
-            _rasterize_browser(svg_path, png_path, preset["width"], preset["height"])
+            try:
+                _rasterize_browser(svg_path, png_path, preset["width"], preset["height"])
+            except RuntimeError:
+                if engine != "auto":
+                    raise
+                chosen = "pillow"
+                warnings.append("browser_rasterize_fallback_to_pillow")
+                warnings.extend(_rasterize_pillow(spec_copy, palette, preset, brand_name, png_path, has_deva, needs_complex))
         else:
             warnings.extend(_rasterize_pillow(spec_copy, palette, preset, brand_name, png_path, has_deva, needs_complex))
         outputs["png"] = png_path

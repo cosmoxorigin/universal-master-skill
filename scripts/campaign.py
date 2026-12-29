@@ -8,11 +8,34 @@ import json
 import os
 import re
 import sys
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from locales import get_locale
+
+
+FALLBACK_TZ_OFFSETS = {
+    "UTC": 0,
+    "Asia/Kolkata": 330,
+    "Asia/Tokyo": 540,
+    "Asia/Seoul": 540,
+    "Asia/Riyadh": 180,
+    "Europe/Madrid": 60,
+    "Europe/Paris": 60,
+    "Europe/Berlin": 60,
+    "America/Sao_Paulo": -180,
+    "America/New_York": -300,
+}
+
+
+def _resolve_tz(tz_name):
+    try:
+        return ZoneInfo(tz_name)
+    except ZoneInfoNotFoundError:
+        if tz_name in FALLBACK_TZ_OFFSETS:
+            return timezone(timedelta(minutes=FALLBACK_TZ_OFFSETS[tz_name]), name=tz_name)
+        raise
 
 
 PII_PARAM_RE = re.compile(r"^(e[-_]?mail|phone|mobile|tel|name|first_name|last_name|token|secret|key|ssn|pan|aadhaar)$", re.I)
@@ -80,7 +103,7 @@ def build_plan(story):
     lang_raw = story.get("language") or story.get("locale") or "en"
     loc_code, loc_cfg = get_locale(lang_raw)
     tz_name = story.get("timezone", loc_cfg["default_timezone"])
-    tz = ZoneInfo(tz_name)
+    tz = _resolve_tz(tz_name)
     start = date.fromisoformat(story["start_date"])
     horizon_days = int(story.get("days", 30))
     if horizon_days < 1 or horizon_days > 365:

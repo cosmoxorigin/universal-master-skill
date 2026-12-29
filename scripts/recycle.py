@@ -11,9 +11,8 @@ import os
 import sys
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
-from zoneinfo import ZoneInfo
 
-from campaign import add_utm, slug
+from campaign import _resolve_tz, add_utm, slug
 
 
 REMIX_SLOTS = [
@@ -34,7 +33,7 @@ def build_recycle_plan(report, campaign_id=None, start_date=None, tz_name="Asia/
     brand_id = slug(report["brand"])
     as_of = date.fromisoformat(report["as_of"])
     start = date.fromisoformat(start_date) if start_date else as_of + timedelta(days=1)
-    tz = ZoneInfo(tz_name)
+    tz = _resolve_tz(tz_name)
     camp = slug(campaign_id or f"recycle_{start.strftime('%Y_%m')}")
 
     winners = []
